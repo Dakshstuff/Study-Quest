@@ -1,0 +1,2220 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Study Quest</title>
+    
+    <link rel="icon" href="Assets/SQ_Icon.png" type="image/png">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@300;400;500;600;700&family=Playfair+Display:wght@400;500;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <script>
+        // Tailwind Config mapped to CSS Variables for dynamic theming
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        accent: 'var(--c-accent)',
+                        'accent-dim': 'var(--c-accent-dim)',
+                        'accent-hover': 'var(--c-accent-hover)',
+                        surface: 'var(--c-surface)',
+                        'surface-2': 'var(--c-surface-2)',
+                        'surface-3': 'var(--c-surface-3)',
+                        border: 'var(--c-border)',
+                        'border-2': 'var(--c-border-2)',
+                        'border-3': 'var(--c-border-3)',
+                        txt: 'var(--c-txt)',
+                        'txt-2': 'var(--c-txt-2)',
+                        'txt-3': 'var(--c-txt-3)',
+                        bg: 'var(--c-bg)',
+                        danger: 'var(--c-danger)',
+                        warn: 'var(--c-warn)',
+                        ok: 'var(--c-ok)'
+                    },
+                    fontFamily: {
+                        sans: ['Space Grotesk', 'Inter', 'system-ui', 'sans-serif'],
+                        serif: ['Playfair Display', 'serif'],
+                        mono: ['JetBrains Mono', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        :root {
+            --c-bg: #0A0B06;
+            --c-surface: #1A1B14;
+            --c-surface-2: #22241a;
+            --c-surface-3: #2a2c20;
+            --c-border: #565449;
+            --c-border-2: #6d6a5c;
+            --c-border-3: #807d6e;
+            --c-txt: #FFFBF4;
+            --c-txt-2: #D8CFBC;
+            --c-txt-3: #565449;
+            --c-accent: #D8CFBC;
+            --c-accent-dim: rgba(216, 207, 188, 0.12);
+            --c-accent-hover: rgba(216, 207, 188, 0.22);
+            --c-danger: #EF4444;
+            --c-warn: #F59E0B;
+            --c-ok: #10B981;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Space Grotesk', system-ui, sans-serif; background: var(--c-bg); color: var(--c-txt); overflow-x: hidden; transition: background 0.3s ease, color 0.3s ease; }
+        .tabular { font-variant-numeric: tabular-nums; }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: var(--c-bg); }
+        ::-webkit-scrollbar-thumb { background: var(--c-border); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--c-border-2); }
+
+        .theme-tabs { position: relative; }
+        .theme-tab-indicator {
+            position: absolute;
+            bottom: -1px;
+            left: 0;
+            height: 2px;
+            background: var(--c-accent);
+            border-radius: 2px;
+            transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), width 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .theme-tab-btn { position: relative; }
+
+        .spring-btn { transform-origin: center; will-change: transform; touch-action: manipulation; }
+
+        .progress-ring-fg { transition: stroke-dashoffset 0.8s cubic-bezier(0.4, 0, 0.2, 1); }
+        .page-enter { animation: pageIn 0.3s ease-out forwards; }
+        @keyframes pageIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        .fade-in { animation: fadeIn 0.25s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .slide-up { animation: slideUp 0.3s ease-out forwards; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+        .stagger > * { opacity: 0; animation: slideUp 0.3s ease-out forwards; }
+        .stagger > *:nth-child(1) { animation-delay: 0.03s; }
+        .stagger > *:nth-child(2) { animation-delay: 0.06s; }
+        .stagger > *:nth-child(3) { animation-delay: 0.09s; }
+        .stagger > *:nth-child(4) { animation-delay: 0.12s; }
+        .stagger > *:nth-child(5) { animation-delay: 0.15s; }
+        .stagger > *:nth-child(6) { animation-delay: 0.18s; }
+        .stagger > *:nth-child(7) { animation-delay: 0.21s; }
+        .stagger > *:nth-child(8) { animation-delay: 0.24s; }
+
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 100; display: flex; align-items: center; justify-content: center; animation: fadeIn 0.15s ease-out; }
+        .modal-box { background: var(--c-surface); border: 1px solid var(--c-border-2); border-radius: 12px; max-width: 480px; width: 90vw; max-height: 85vh; overflow-y: auto; animation: slideUp 0.2s ease-out; }
+        .toast { position: fixed; bottom: 24px; right: 24px; z-index: 200; padding: 10px 16px; border-radius: 8px; font-size: 13px; font-weight: 500; animation: toastIn 0.3s ease-out, toastOut 0.3s ease-in 2.7s forwards; pointer-events: none; }
+        .toast-ok { background: #10B981; color: #000; }
+        .toast-err { background: #EF4444; color: #fff; }
+        .toast-info { background: #D8CFBC; color: #11120D; }
+        @keyframes toastIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes toastOut { from { opacity: 1; } to { opacity: 0; } }
+
+        .task-check { width: 18px; height: 18px; border-radius: 4px; border: 1.5px solid var(--c-border-2); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+        .task-check:hover { border-color: var(--c-accent); }
+        .task-check.done { background: var(--c-accent); border-color: var(--c-accent); }
+        .nav-item { position: relative; transition: color 0.15s; z-index: 1; }
+        .nav-item.active { color: var(--c-txt); }
+        
+        /* Sliding Vertical Indicator */
+        #nav-liquid-bg {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            border-radius: 8px;
+            background: var(--c-accent-dim);
+            z-index: 0;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        
+        @keyframes navPop {
+            0% { transform: scale(1); }
+            40% { transform: scale(1.04); }
+            100% { transform: scale(1); }
+        }
+        
+        .skeleton { background: linear-gradient(90deg, var(--c-surface) 25%, var(--c-surface-2) 50%, var(--c-surface) 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; border-radius: 6px; }
+        @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+        .bar-fill { transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1); }
+
+        input, select, textarea { background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 6px; padding: 12px 16px !important; color: var(--c-txt); font-size: 13px; font-family: inherit; outline: none; transition: border-color 0.15s; width: 100%; box-sizing: border-box; }
+        input:focus, select:focus, textarea:focus { border-color: var(--c-accent); }
+        input::placeholder, textarea::placeholder { color: var(--c-txt-3); }
+        select option { background: var(--c-surface) !important; color: var(--c-txt) !important; }
+        label { display: block; font-size: 12px; font-weight: 500; color: var(--c-txt-2); margin-bottom: 4px; }
+        
+        .custom-select { position: relative; width: auto; min-width: 140px; height: 34px; }
+
+        .cs-morph {
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            overflow: hidden;
+            background: var(--c-surface);
+            border: 1px solid var(--c-border);
+            border-radius: 6px;
+            height: 34px;
+            z-index: 40;
+            transition: height 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+                        border-radius 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+                        border-color 0.15s ease,
+                        box-shadow 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .cs-morph:hover { border-color: var(--c-border-3); }
+        .cs-morph.open {
+            border-color: var(--c-border-3);
+            border-radius: 12px;
+            box-shadow: 0 12px 28px rgba(0,0,0,0.35);
+            z-index: 50;
+        }
+
+        .cs-btn { background: transparent; border: none; padding: 8px 12px; color: var(--c-txt); font-size: 13px; cursor: pointer; width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; height: 34px; }
+        .cs-btn svg { transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
+        .cs-morph.open .cs-btn svg { transform: rotate(180deg); }
+
+        .cs-opts-list { list-style: none; margin: 0; padding: 2px 4px 6px; max-height: 160px; overflow-y: auto; }
+        .cs-opt {
+            padding: 8px 12px; font-size: 13px; cursor: pointer; color: var(--c-txt-2);
+            border-radius: 6px;
+            opacity: 0; transform: translateY(-6px);
+            transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+                        transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+                        background 0.1s ease, color 0.1s ease;
+        }
+        .cs-opt:hover { background: var(--c-surface-2); color: var(--c-txt); }
+        .cs-opt.active { background: var(--c-surface-2); color: var(--c-txt); }
+        .cs-morph.open .cs-opt { opacity: 1; transform: translateY(0); }
+        .cs-morph.open .cs-opt:nth-child(1) { transition-delay: .12s; }
+        .cs-morph.open .cs-opt:nth-child(2) { transition-delay: .16s; }
+        .cs-morph.open .cs-opt:nth-child(3) { transition-delay: .20s; }
+        .cs-morph.open .cs-opt:nth-child(4) { transition-delay: .24s; }
+        .cs-morph.open .cs-opt:nth-child(5) { transition-delay: .28s; }
+        .cs-morph.open .cs-opt:nth-child(6) { transition-delay: .32s; }
+        .cs-morph.open .cs-opt:nth-child(7) { transition-delay: .36s; }
+        .cs-morph.open .cs-opt:nth-child(8) { transition-delay: .40s; }
+
+        .btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 6px; font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.15s; border: none; outline: none; }
+        .btn-accent { background: var(--c-accent); color: var(--c-bg); }
+        .btn-accent:hover { opacity: 0.9; }
+        .btn-ghost { background: transparent; color: var(--c-txt-2); border: 1px solid var(--c-border); }
+        .btn-ghost:hover { color: var(--c-txt); border-color: var(--c-border-3); }
+        .btn-danger { background: rgba(239, 68, 68, 0.12); color: #EF4444; border: 1px solid rgba(239, 68, 68, 0.2); }
+        .btn-danger:hover { background: rgba(239, 68, 68, 0.2); }
+        .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+        @media (prefers-reduced-motion: reduce) { * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+        .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: var(--c-bg); border-top: 1px solid var(--c-border-2); z-index: 50; padding: 6px 0 env(safe-area-inset-bottom); }
+
+        .scroll-anim { opacity: 0; transform: translateY(20px); transition: opacity 0.5s ease-out, transform 0.5s ease-out; }
+        .scroll-anim.is-visible { opacity: 1; transform: translateY(0); }
+
+        /* Custom Color Input Styling */
+        input[type="color"] { padding: 0; height: 38px; cursor: pointer; }
+    </style>
+</head>
+<body class="bg-bg text-txt min-h-screen">
+    <div id="app" class="min-h-screen"></div>
+    <div id="modal-root"></div>
+    <div id="toast-root"></div>
+
+    <script>
+        // ==========================================================
+        // CONSTANTS & CONFIG
+        // ==========================================================
+
+        const XP_BASE = 500;      // XP required to go from level 1 to level 2
+        const XP_INCREMENT = 250; // each subsequent level costs this much more than the last
+
+        const STATUSES = ['TODO', 'IN_PROGRESS', 'DONE'];
+        const PRIORITIES = ['LOW', 'MEDIUM', 'HIGH'];
+        const RESOURCE_TYPES = ['NOTE', 'PDF', 'VIDEO', 'WEBSITE', 'REFERENCE'];
+
+        // Theme Presets
+        const THEMES = {
+            'alduin': { name: 'alduin', bg: '#0B0C07', surface: '#1C1D15', 'surface-2': '#262819', txt: '#FFFBF4', txt2: '#C9BFA8', txt3: '#756F5A', border: '#4A473A', 'border-2': '#6B6754', accent: '#D9A653' },
+            'terminal': { name: 'terminal', bg: '#000000', surface: '#0A0F0A', 'surface-2': '#10190F', txt: '#33FF66', txt2: '#22CC55', txt3: '#1F7A3D', border: '#0D3D1E', 'border-2': '#2A9950', accent: '#00FFC2' },
+            'miami nights': { name: 'miami nights', bg: '#17151F', surface: '#1F1B29', 'surface-2': '#292233', txt: '#FBF7FF', txt2: '#4DD8E8', txt3: '#7A7290', border: '#3A3350', 'border-2': '#5C4E78', accent: '#FF3EA5' },
+            'olivia': { name: 'olivia', bg: '#1C1C1C', surface: '#2A2A2A', 'surface-2': '#3A3A3A', txt: '#F5F5F5', txt2: '#E0BFBF', txt3: '#888888', border: '#444444', 'border-2': '#555555', accent: '#FF69B4' },
+            'cheesecake': { name: 'cheesecake', bg: '#FDF6E3', surface: '#F7EAC9', 'surface-2': '#F0DBA8', txt: '#4A3820', txt2: '#7A5C34', txt3: '#B49A6E', border: '#DEC28D', 'border-2': '#CBA96D', accent: '#C1443E' },
+            'pale nimbus': { name: 'pale nimbus', bg: '#EEF2F7', surface: '#FFFFFF', 'surface-2': '#E4E9F0', txt: '#1A202C', txt2: '#46536B', txt3: '#7C8AA0', border: '#C7D0DC', 'border-2': '#A7B3C4', accent: '#3B6FE0' },
+        };
+
+        const SQL_SCHEMA = `-- STUDY TRACKER - Supabase Database Schema
+        CREATE TABLE IF NOT EXISTS profiles (id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE, display_name TEXT, email TEXT, created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW());
+        CREATE TABLE IF NOT EXISTS subjects (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL, name TEXT NOT NULL, code TEXT, description TEXT, target_progress INTEGER DEFAULT 100, created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW());
+        CREATE TABLE IF NOT EXISTS tasks (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL, subject_id UUID REFERENCES subjects(id) ON DELETE CASCADE, title TEXT NOT NULL, description TEXT, status TEXT DEFAULT 'TODO', priority TEXT DEFAULT 'MEDIUM', due_date DATE, xp_reward INTEGER DEFAULT 25, estimated_minutes INTEGER, created_at TIMESTAMPTZ DEFAULT NOW(), completed_at TIMESTAMPTZ, updated_at TIMESTAMPTZ DEFAULT NOW());
+        CREATE TABLE IF NOT EXISTS habits (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL, name TEXT NOT NULL, description TEXT, frequency TEXT DEFAULT 'daily', xp_reward INTEGER DEFAULT 15, active BOOLEAN DEFAULT TRUE, created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW());
+        CREATE TABLE IF NOT EXISTS habit_completions (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), habit_id UUID REFERENCES habits(id) ON DELETE CASCADE NOT NULL, user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL, completed_date DATE NOT NULL, xp_awarded INTEGER, created_at TIMESTAMPTZ DEFAULT NOW(), UNIQUE(habit_id, completed_date));
+        CREATE TABLE IF NOT EXISTS resources (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL, subject_id UUID REFERENCES subjects(id) ON DELETE CASCADE, title TEXT NOT NULL, description TEXT, type TEXT DEFAULT 'NOTE', url TEXT, notes TEXT, created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW());
+        CREATE TABLE IF NOT EXISTS rewards (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL, name TEXT NOT NULL, description TEXT, xp_cost INTEGER NOT NULL, active BOOLEAN DEFAULT TRUE, created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW());
+        CREATE TABLE IF NOT EXISTS reward_redemptions (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL, reward_id UUID REFERENCES rewards(id) ON DELETE CASCADE NOT NULL, xp_spent INTEGER NOT NULL, redeemed_at TIMESTAMPTZ DEFAULT NOW());
+        CREATE TABLE IF NOT EXISTS xp_transactions (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL, amount INTEGER NOT NULL, source_type TEXT, source_id UUID, description TEXT, created_at TIMESTAMPTZ DEFAULT NOW());
+        ALTER TABLE profiles ENABLE ROW LEVEL SECURITY; ALTER TABLE subjects ENABLE ROW LEVEL SECURITY; ALTER TABLE tasks ENABLE ROW LEVEL SECURITY; ALTER TABLE habits ENABLE ROW LEVEL SECURITY; ALTER TABLE habit_completions ENABLE ROW LEVEL SECURITY; ALTER TABLE resources ENABLE ROW LEVEL SECURITY; ALTER TABLE rewards ENABLE ROW LEVEL SECURITY; ALTER TABLE reward_redemptions ENABLE ROW LEVEL SECURITY; ALTER TABLE xp_transactions ENABLE ROW LEVEL SECURITY;
+        CREATE POLICY "profiles_select" ON profiles FOR SELECT USING (auth.uid() = id); CREATE POLICY "profiles_insert" ON profiles FOR INSERT WITH CHECK (auth.uid() = id); CREATE POLICY "profiles_update" ON profiles FOR UPDATE USING (auth.uid() = id);
+        CREATE POLICY "subjects_all" ON subjects FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id); CREATE POLICY "tasks_all" ON tasks FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id); CREATE POLICY "habits_all" ON habits FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id); CREATE POLICY "habit_completions_all" ON habit_completions FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id); CREATE POLICY "resources_all" ON resources FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id); CREATE POLICY "rewards_all" ON rewards FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id); CREATE POLICY "reward_redemptions_all" ON reward_redemptions FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id); CREATE POLICY "xp_transactions_all" ON xp_transactions FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);`;
+
+        // ==========================================================
+        // APPLICATION STATE
+        // ==========================================================
+        const S = {
+            supabase: null, user: null, session: null, profile: null,
+            subjects: [], tasks: [], habits: [], habitCompletions: [], resources: [], rewards: [], redemptions: [], xpTransactions: [],
+            page: 'dashboard', pageParam: null, loading: true, authMode: 'login', authError: '', onboardStep: 0,
+            mobileNav: false, 
+            taskFilter: { subject: 'all', status: 'all', priority: 'all' }, 
+            taskSort: 'due_date', taskSearch: '', 
+            resourceSearch: '', resourceFilter: 'all',
+            selectedResources: [],
+            theme: 'alduin', // 'alduin', 'custom', etc.
+            customTheme: null,
+            themeTab: 'presets',
+            favoriteThemes: []
+        };
+
+        // ==========================================================
+        // THEME ENGINE
+        // ==========================================================
+        function hexToRgb(hex) {
+            if (!hex || hex[0] !== '#') return '0, 0, 0';
+            const r = parseInt(hex.slice(1, 3), 16);
+            const g = parseInt(hex.slice(3, 5), 16);
+            const b = parseInt(hex.slice(5, 7), 16);
+            return `${r}, ${g}, ${b}`;
+        }
+
+        function applyTheme(theme) {
+            const root = document.documentElement.style;
+            root.setProperty('--c-bg', theme.bg);
+            root.setProperty('--c-surface', theme.surface);
+            root.setProperty('--c-surface-2', theme['surface-2']);
+            root.setProperty('--c-surface-3', theme['surface-2']);
+            root.setProperty('--c-txt', theme.txt);
+            root.setProperty('--c-txt-2', theme.txt2);
+            root.setProperty('--c-txt-3', theme.txt3);
+            root.setProperty('--c-border', theme.border);
+            root.setProperty('--c-border-2', theme['border-2']);
+            root.setProperty('--c-border-3', theme['border-2']);
+            root.setProperty('--c-accent', theme.accent);
+            
+            const aRgb = hexToRgb(theme.accent);
+            root.setProperty('--c-accent-dim', `rgba(${aRgb}, 0.12)`);
+            root.setProperty('--c-accent-hover', `rgba(${aRgb}, 0.22)`);
+        }
+
+        function loadTheme() {
+            const savedTheme = localStorage.getItem('sq_theme');
+            if (savedTheme === 'custom') {
+                S.theme = 'custom';
+                S.customTheme = JSON.parse(localStorage.getItem('sq_custom_theme') || JSON.stringify(THEMES.alduin));
+                applyTheme(S.customTheme);
+            } else if (savedTheme && THEMES[savedTheme]) {
+                S.theme = savedTheme;
+                applyTheme(THEMES[savedTheme]);
+            } else {
+                applyTheme(THEMES.alduin);
+            }
+        }
+
+        // ==========================================================
+        // COMPUTED PROPERTIES / UTILITIES
+        // ==========================================================
+        // Simulates a damped harmonic oscillator, sampled at 60fps — same math anime.js's createSpring uses.
+        function springValues(from, to, { stiffness = 120, damping = 6, mass = 1 } = {}) {
+            const w0 = Math.sqrt(stiffness / mass);
+            const zeta = damping / (2 * Math.sqrt(stiffness * mass));
+            const distance = to - from;
+            const dt = 1000 / 60;
+            const values = [];
+            let t = 0;
+            while (t <= 1500) {
+                const ts = t / 1000;
+                let v;
+                if (zeta < 1) {
+                    const wd = w0 * Math.sqrt(1 - zeta * zeta);
+                    const envelope = Math.exp(-zeta * w0 * ts);
+                    v = to - distance * envelope * (Math.cos(wd * ts) + (zeta * w0 / wd) * Math.sin(wd * ts));
+                } else {
+                    v = to - distance * Math.exp(-w0 * ts) * (1 + w0 * ts);
+                }
+                values.push(v);
+                if (t > 80 && Math.abs(v - to) < 0.002) break;
+                t += dt;
+            }
+            values.push(to);
+            return values;
+        }
+
+        function springRelease(el) {
+            const values = springValues(0.88, 1, { stiffness: 120, damping: 6 });
+            const keyframes = values.map(v => ({ transform: `scale(${v.toFixed(4)})` }));
+            el.getAnimations().forEach(a => a.cancel());
+            el.animate(keyframes, { duration: keyframes.length * (1000 / 60), fill: 'forwards', easing: 'linear' });
+        }
+        
+        function playLevelUpDing() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const now = ctx.currentTime;
+                // Two-note ascending chime (major third) — reads as a cheerful "level up" ding
+                [880, 1318.51].forEach((freq, i) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.value = freq;
+                    const start = now + i * 0.08;
+                    gain.gain.setValueAtTime(0, start);
+                    gain.gain.linearRampToValueAtTime(0.25, start + 0.015);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.9);
+                    osc.connect(gain).connect(ctx.destination);
+                    osc.start(start);
+                    osc.stop(start + 1);
+                });
+                setTimeout(() => ctx.close(), 1200);
+            } catch (e) { console.error('Level-up sound failed:', e); }
+        }
+
+        // Delegated press/release — works even though buttons get re-created on every render()
+        let _springPressedBtn = null;
+        document.addEventListener('pointerdown', (e) => {
+            const btn = e.target.closest('.spring-btn');
+            if (!btn) return;
+            btn.getAnimations().forEach(a => a.cancel());
+            btn.style.transform = 'scale(0.88)';
+            _springPressedBtn = btn;
+        });
+        ['pointerup', 'pointercancel'].forEach(evt => {
+            document.addEventListener(evt, () => {
+                if (!_springPressedBtn) return;
+                _springPressedBtn.style.transform = '';
+                springRelease(_springPressedBtn);
+                _springPressedBtn = null;
+            });
+        });
+        function totalXP() { return S.xpTransactions.reduce((s, t) => s + t.amount, 0); }
+        function xpForLevel(n) { return XP_BASE + (n - 1) * XP_INCREMENT; } // cost to clear level n
+
+        function level() {
+            let xp = Math.max(0, totalXP());
+            let lvl = 1;
+            while (xp >= xpForLevel(lvl)) { xp -= xpForLevel(lvl); lvl++; }
+            return lvl;
+        }
+        function xpInLevel() {
+            let xp = Math.max(0, totalXP());
+            let lvl = 1;
+            while (xp >= xpForLevel(lvl)) { xp -= xpForLevel(lvl); lvl++; }
+            return xp;
+        }
+        function xpNeededForCurrentLevel() { return xpForLevel(level()); }
+        function overallProgress() { const t = S.tasks.length; return !t ? 0 : Math.round((S.tasks.filter(t => t.status === 'DONE').length / t) * 100); }
+        function subjectProgress(subj) { const t = S.tasks.filter(t => t.subject_id === subj.id); const total = t.length; return !total ? 0 : Math.round((t.filter(t => t.status === 'DONE').length / total) * 100); }
+        function subjectXP(subjId) { return S.xpTransactions.filter(x => x.source_type === 'task' && S.tasks.find(t => t.id === x.source_id && t.subject_id === subjId)).reduce((s, x) => s + x.amount, 0); }
+        function todayStr() { return new Date().toISOString().split('T')[0]; }
+        function isOverdue(d) { return d && d < todayStr(); }
+        
+        function habitStreak(habit) {
+            const c = S.habitCompletions.filter(c => c.habit_id === habit.id).map(c => c.completed_date).sort().reverse();
+            if (!c.length) return 0; let s = 0; let cd = new Date();
+            if (!c.includes(todayStr())) cd.setDate(cd.getDate() - 1);
+            for (let i = 0; i < 365; i++) { const d = cd.toISOString().split('T')[0]; if (c.includes(d)) { s++; cd.setDate(cd.getDate() - 1); } else break; } return s;
+        }
+        function habitCompletedToday(id) { return S.habitCompletions.some(c => c.habit_id === id && c.completed_date === todayStr()); }
+        function bestStreakAll() { let b = 0; S.habits.filter(h => h.active).forEach(h => b = Math.max(b, habitStreak(h))); return b; }
+
+        function fmtDate(d) { return d ? new Date(d + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''; }
+        function fmtDateTime(d) { return d ? new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''; }
+        function fmtRelative(d) { if(!d) return ''; const n = new Date(); const due = new Date(d + 'T00:00:00'); const diff = Math.ceil((due - n) / (1000*60*60*24)); if (diff === 0) return 'Today'; if (diff === 1) return 'Tomorrow'; if (diff === -1) return 'Yesterday'; if (diff < -1) return `${Math.abs(diff)}d overdue`; if (diff <= 7) return `${diff}d`; return fmtDate(d); }
+        function fmtNum(n) { return n.toLocaleString(); }
+        function priorityColor(p) { return p === 'HIGH' ? 'text-danger' : p === 'MEDIUM' ? 'text-warn' : 'text-txt-3'; }
+        function priorityLabel(p) { return p === 'HIGH' ? 'H' : p === 'MEDIUM' ? 'M' : 'L'; }
+        function statusLabel(s) { return s === 'TODO' ? 'Pending' : s === 'IN_PROGRESS' ? 'Active' : 'Completed'; }
+        function escHtml(s) { return s ? s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;') : ''; }
+
+        const IC = {
+            layout: `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>`,
+            book: `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>`,
+            checksq: `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>`,
+            repeat: `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>`,
+            file: `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>`,
+            gift: `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/></svg>`,
+            bar: `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" x2="12" y1="20" y2="10"/><line x1="18" x2="18" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="16"/></svg>`,
+            settings: `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>`,
+            plus: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>`,
+            x: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`,
+            search: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>`,
+            edit: `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>`,
+            trash: `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`,
+            log: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>`,
+            arrow: `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`,
+            link: `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`,
+            menu: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>`,
+            star: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
+        };
+
+        // ==========================================================
+        // SUPABASE DATABASE LAYER
+        // ==========================================================
+        function initSupabase(url, key) { S.supabase = supabase.createClient(url, key); }
+        
+        const db = {
+            async signUp(email, password, displayName) { const { data, error } = await S.supabase.auth.signUp({ email, password, options: { data: { display_name: displayName } } }); if (error) throw error; return data; },
+            async signIn(email, password) { const { data, error } = await S.supabase.auth.signInWithPassword({ email, password }); if (error) throw error; return data; },
+            async signOut() { await S.supabase.auth.signOut(); },
+            async getSession() { const { data: { session } } = await S.supabase.auth.getSession(); return session; },
+            async getAll(table, orderBy = 'created_at', asc = false) { const { data, error } = await S.supabase.from(table).select('*').order(orderBy, { ascending: asc }); if (error) throw error; return data || []; },
+            async insert(table, row) { const { data, error } = await S.supabase.from(table).insert(row).select().single(); if (error) throw error; return data; },
+            async update(table, id, row) { const { data, error } = await S.supabase.from(table).update(row).eq('id', id).select().single(); if (error) throw error; return data; },
+            async remove(table, id) { const { error } = await S.supabase.from(table).delete().eq('id', id); if (error) throw error; },
+            async getHabitCompletions() { const { data, error } = await S.supabase.from('habit_completions').select('*').order('completed_date', { ascending: false }); if (error) throw error; return data || []; },
+            async completeHabit(habitId, date, xp) { const { data, error } = await S.supabase.from('habit_completions').insert({ habit_id: habitId, user_id: S.user.id, completed_date: date, xp_awarded: xp }).select().single(); if (error) throw error; return data; },
+            async getRedemptions() { const { data, error } = await S.supabase.from('reward_redemptions').select('*').order('redeemed_at', { ascending: false }); if (error) throw error; return data || []; },
+            async redeemReward(rewardId, xpSpent) { const { data, error } = await S.supabase.from('reward_redemptions').insert({ user_id: S.user.id, reward_id: rewardId, xp_spent: xpSpent }).select().single(); if (error) throw error; return data; },
+            async getProfile() { const { data, error } = await S.supabase.from('profiles').select('*').eq('id', S.user.id).single(); if (error && error.code !== 'PGRST116') throw error; return data; },
+            async updateProfile(displayName) { 
+                const { data, error } = await S.supabase.from('profiles').upsert({ id: S.user.id, display_name: displayName, email: S.user.email, updated_at: new Date().toISOString() }).select().single(); 
+                if (error) throw error; return data; 
+            },
+        };
+
+        async function loadAllData() {
+            S.loading = true;
+            try {
+                const [profile, subjects, tasks, habits, hCompletions, resources, rewards, redemptions, xpTrans] = await Promise.all([
+                    db.getProfile(), db.getAll('subjects', 'name', true), db.getAll('tasks', 'created_at'), db.getAll('habits', 'name', true), db.getHabitCompletions(), db.getAll('resources', 'created_at'), db.getAll('rewards', 'xp_cost', true), db.getRedemptions(), db.getAll('xp_transactions', 'created_at'),
+                ]);
+                S.subjects = subjects; S.tasks = tasks; S.habits = habits; S.habitCompletions = hCompletions; S.resources = resources; S.rewards = rewards; S.redemptions = redemptions; S.xpTransactions = xpTrans;
+
+                if (profile) {
+                    S.profile = profile;
+                } else {
+                    // No profiles row yet (first login after signup) — create one from the signup metadata instead of leaving it blank.
+                    const fallbackName = S.user.user_metadata?.display_name || S.user.email.split('@')[0];
+                    try {
+                        S.profile = await db.updateProfile(fallbackName);
+                    } catch (e) {
+                        console.error('Failed to create initial profile row:', e);
+                        S.profile = { display_name: fallbackName }; // still show something in the UI even if the insert failed
+                    }
+                }
+            } catch (e) {
+                console.error('Failed to load data:', e);
+                toast(`Load failed: ${e.message || e.code || 'unknown error'}`, 'err');
+            }
+            S.loading = false;
+        }
+
+        // ==========================================================
+        // UI HELPERS
+        // ==========================================================
+        function toast(msg, type = 'ok') {
+            const el = document.createElement('div');
+            el.className = `toast toast-${type}`;
+            el.textContent = msg;
+            document.getElementById('toast-root').appendChild(el);
+            setTimeout(() => el.remove(), 3100);
+        }
+
+        function showModal(title, bodyHtml, wide = false) {
+            const root = document.getElementById('modal-root');
+            root.innerHTML = `
+                <div class="modal-overlay" onclick="closeModal(event)">
+                    <div class="modal-box ${wide ? 'max-w-lg' : ''}" onclick="event.stopPropagation()">
+                        <div class="flex items-center justify-between p-5 pb-0">
+                            <h3 class="text-sm font-semibold">${title}</h3>
+                            <button class="btn btn-ghost btn-sm" onclick="closeModal()">${IC.x}</button>
+                        </div>
+                        <div class="p-5">${bodyHtml}</div>
+                    </div>
+                </div>
+            `;
+        }
+        
+        function closeModal(e) {
+            if (e && e.target !== e.currentTarget && !e.target.closest('[onclick="closeModal()"]')) return;
+            document.getElementById('modal-root').innerHTML = '';
+        }
+
+        function toggleCustomSelect(id) {
+            const morph = document.getElementById(`${id}-morph`);
+            const list = document.getElementById(`${id}-opts`);
+            const isOpen = morph.classList.contains('open');
+            closeAllCustomSelects();
+            if (!isOpen) {
+                // Measure real content height once, then set it explicitly (no "auto") so the transition is smooth
+                const btnHeight = 34;
+                const listHeight = list.scrollHeight;
+                morph.style.height = `${btnHeight + listHeight}px`;
+                morph.classList.add('open');
+            }
+        }
+        function closeAllCustomSelects() {
+            document.querySelectorAll('.cs-morph.open').forEach(el => {
+                el.classList.remove('open');
+                el.style.height = '34px';
+            });
+        }
+
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.custom-select')) closeAllCustomSelects();
+        });
+
+        function renderCustomSelect(id, options, currentVal, stateKey) {
+            const selected = options.find(o => o.value === currentVal);
+            const label = selected ? selected.label : 'Select...';
+            return `
+                <div class="custom-select" id="${id}">
+                    <div class="cs-morph" id="${id}-morph">
+                        <button class="cs-btn" onclick="toggleCustomSelect('${id}')" type="button">
+                            <span>${label}</span>
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                        </button>
+                        <ul class="cs-opts-list" id="${id}-opts">
+                            ${options.map(o => `
+                                <li class="cs-opt ${o.value === currentVal ? 'active' : ''}" onclick="setCustomFilter('${stateKey}', '${o.value}')">${o.label}</li>
+                            `).join('')}
+                        </ul>
+                    </div>
+                </div>
+            `;
+        }
+        
+        function setCustomFilter(key, val) {
+            const keys = key.split('.');
+            let obj = S;
+            for (let i = 0; i < keys.length - 1; i++) obj = obj[keys[i]];
+            obj[keys[keys.length - 1]] = val;
+            closeAllCustomSelects();
+            
+            if (keys[0] === 'taskFilter' || keys[0] === 'taskSort') {
+                const listContainer = document.getElementById('task-list-container');
+                if (listContainer) { listContainer.innerHTML = renderTaskList(); return; }
+            }
+            if (keys[0] === 'resourceFilter') {
+                const listContainer = document.getElementById('resource-list-container');
+                if (listContainer) { listContainer.innerHTML = renderResourceList(); return; }
+            }
+            renderContent();
+        }
+
+        function progressRing(percent, size = 72, sw = 5, showPct = true) {
+            const r = (size - sw) / 2;
+            const circ = 2 * Math.PI * r;
+            const offset = circ - (Math.max(0, Math.min(100, percent)) / 100) * circ;
+            const cx = size / 2, cy = size / 2;
+            return `<div class="relative inline-flex items-center justify-center" style="width:${size}px;height:${size}px">
+                <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+                    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--c-border)" stroke-width="${sw}"/>
+                    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--c-accent)" stroke-width="${sw}" stroke-dasharray="${circ}" stroke-dashoffset="${offset}" stroke-linecap="round" transform="rotate(-90 ${cx} ${cy})" class="progress-ring-fg"/>
+                </svg>
+                ${showPct ? `<span class="absolute text-sm font-semibold tabular">${percent}%</span>` : ''}
+            </div>`;
+        }
+
+        function emptyState(title, sub = '') {
+            return `<div class="py-10 text-center">
+                <div class="text-sm font-medium text-txt-3 mb-1">${title}</div>
+                ${sub ? `<div class="text-xs text-txt-3">${sub}</div>` : ''}
+            </div>`;
+        }
+
+        function loadingSkeleton(n = 3) { return Array(n).fill('<div class="skeleton h-10 w-full mb-2"></div>').join(''); }
+        function sectionTitle(text) { return `<div class="text-[10px] font-semibold tracking-[0.15em] uppercase text-txt-3 mb-3">${text}</div>`; }
+
+        function subjectCard(subj) {
+            const pct = subjectProgress(subj);
+            const total = S.tasks.filter(t => t.subject_id === subj.id).length;
+            const done = S.tasks.filter(t => t.subject_id === subj.id && t.status === 'DONE').length;
+            const xp = subjectXP(subj.id);
+            return `<div class="scroll-anim bg-surface border border-border rounded-lg p-5 cursor-pointer hover:border-border-2 transition-colors slide-up" onclick="navigate('subject/${subj.id}')">
+                <div class="flex items-center justify-between mb-4">
+                    <span class="text-xs font-medium tracking-wider text-txt-2 uppercase">${escHtml(subj.code || subj.name)}</span>
+                    <span class="text-[10px] text-txt-3">${total} tasks</span>
+                </div>
+                <div class="flex justify-center mb-4">${progressRing(pct, 64, 4)}</div>
+                <div class="text-center">
+                    <div class="text-xs text-txt-2 tabular">${done} / ${total} completed</div>
+                    ${xp > 0 ? `<div class="text-xs text-accent tabular mt-1">+${fmtNum(xp)} XP</div>` : ''}
+                </div>
+            </div>`;
+        }
+
+        function taskItem(task, compact = false) {
+            const subj = S.subjects.find(s => s.id === task.subject_id);
+            const done = task.status === 'DONE';
+            const overdue = !done && isOverdue(task.due_date);
+            return `<div class="flex items-start gap-3 py-2.5 ${done ? 'opacity-50' : ''} group" data-task-id="${task.id}">
+                <div class="task-check ${done ? 'done' : ''} mt-0.5 flex-shrink-0" onclick="toggleTask('${task.id}')">
+                    ${done ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--c-bg)" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
+                </div>
+                <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-2">
+                        <span class="text-sm ${done ? 'line-through text-txt-3' : 'text-txt'} truncate">${escHtml(task.title)}</span>
+                        <span class="text-[10px] font-medium ${priorityColor(task.priority)} flex-shrink-0">${priorityLabel(task.priority)}</span>
+                    </div>
+                    <div class="flex items-center gap-2 mt-0.5">
+                        ${subj ? `<span class="text-[10px] text-txt-3 uppercase">${escHtml(subj.code || subj.name)}</span>` : ''}
+                        ${task.due_date ? `<span class="text-[10px] ${overdue ? 'text-danger' : 'text-txt-3'}">${fmtRelative(task.due_date)}</span>` : ''}
+                        <span class="text-[10px] text-accent tabular">+${task.xp_reward}XP</span>
+                    </div>
+                </div>
+                ${!compact ? `<div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <button class="btn btn-ghost btn-sm" onclick="editTask('${task.id}')" title="Edit">${IC.edit}</button>
+                    <button class="btn btn-ghost btn-sm" onclick="deleteTask('${task.id}')" title="Delete">${IC.trash}</button>
+                </div>` : ''}
+            </div>`;
+        }
+
+        function habitItem(habit) {
+            const done = habitCompletedToday(habit.id);
+            const streak = habitStreak(habit);
+            return `<div class="flex items-center gap-3 py-2.5 group">
+                <button class="task-check ${done ? 'done' : ''} flex-shrink-0" onclick="toggleHabit('${habit.id}')" ${done ? 'disabled' : ''}>
+                    ${done ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--c-bg)" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
+                </button>
+                <div class="flex-1 min-w-0">
+                    <span class="text-sm ${done ? 'line-through text-txt-3' : 'text-txt'}">${escHtml(habit.name)}</span>
+                    <div class="flex items-center gap-2 mt-0.5">
+                        ${streak > 0 ? `<span class="text-[10px] text-accent tabular">${streak}d streak</span>` : ''}
+                        <span class="text-[10px] text-txt-3 tabular">+${habit.xp_reward}XP</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <button class="btn btn-ghost btn-sm" onclick="editHabit('${habit.id}')">${IC.edit}</button>
+                    <button class="btn btn-ghost btn-sm" onclick="deleteHabit('${habit.id}')">${IC.trash}</button>
+                </div>
+            </div>`;
+        }
+
+        const NAV = [
+            { id: 'dashboard', label: 'Dashboard', icon: IC.layout }, 
+            { id: 'subjects', label: 'Subjects', icon: IC.book }, 
+            { id: 'tasks', label: 'Tasks', icon: IC.checksq }, 
+            { id: 'habits', label: 'Habits', icon: IC.repeat }, 
+            { id: 'resources', label: 'Resources', icon: IC.file }, 
+            { id: 'rewards', label: 'Rewards', icon: IC.gift }, 
+            { id: 'progress', label: 'Progress', icon: IC.bar }, 
+            { id: 'settings', label: 'Settings', icon: IC.settings },
+        ];
+        
+        function navigate(path) { window.location.hash = '#' + path; }
+        function getCurrentPage() {
+            const hash = window.location.hash.slice(1) || 'dashboard';
+            const parts = hash.split('/');
+            S.page = parts[0];
+            S.pageParam = parts[1] || null;
+        }
+
+        function renderSetup() {
+            return `<div class="min-h-screen flex items-center justify-center p-6 fade-in">
+                <div class="w-full max-w-md">
+                    <div class="text-center mb-8">
+                        <div class="text-xs font-semibold tracking-[0.3em] uppercase text-txt-3 mb-2">STUDY</div>
+                        <div class="text-lg font-medium">Academic Operating System</div>
+                        <div class="text-xs text-txt-3 mt-1">Connect your Supabase project to begin</div>
+                    </div>
+                    <div class="bg-surface border border-border rounded-lg p-5 space-y-4">
+                        <div>
+                            <label>Supabase Project URL</label>
+                            <input id="sb-url" placeholder="https://tyhnjnwuyohnckjcnytq.supabase.co" value="${localStorage.getItem('sb_url') || ''}">
+                        </div>
+                        <div>
+                            <label>Supabase Anon Key</label>
+                            <input id="sb-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." value="${localStorage.getItem('sb_key') || ''}">
+                        </div>
+                        <button class="btn btn-accent w-full" onclick="connectSupabase()">Connect</button>
+                        ${S.authError ? `<div class="text-xs text-danger">${S.authError}</div>` : ''}
+                    </div>
+                    <div class="mt-6">
+                        <button class="btn btn-ghost w-full text-xs" onclick="showSchemaModal()">View Database Schema</button>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        function showSchemaModal() {
+            showModal('Database Schema', `
+                <div class="text-xs text-txt-3 mb-3">Run this SQL in your Supabase SQL Editor:</div>
+                <textarea class="w-full h-64 text-[10px] font-mono bg-bg text-txt-2 p-3 rounded border border-border resize-none" readonly onclick="this.select()">${escHtml(SQL_SCHEMA)}</textarea>
+                <button class="btn btn-ghost btn-sm mt-3 w-full" onclick="navigator.clipboard.writeText(document.querySelector('textarea').value);toast('Copied!')">Copy to Clipboard</button>
+            `, true);
+        }
+
+        function renderAuth() {
+            const isLogin = S.authMode === 'login';
+            const isReset = S.authMode === 'reset';
+            return `<div class="min-h-screen flex items-center justify-center p-6 fade-in">
+                <div class="w-full max-w-sm">
+                    <div class="text-center mb-8">
+                        <div class="text-xs font-semibold tracking-[0.3em] uppercase text-txt-3 mb-2">STUDY</div>
+                        <div class="text-lg font-medium">${isReset ? 'Reset Password' : isLogin ? 'Welcome Back' : 'Create Account'}</div>
+                    </div>
+                    <div class="bg-surface border border-border rounded-lg p-5 space-y-4">
+                        ${!isLogin && !isReset ? `<div><label>Display Name</label><input id="auth-name" placeholder="Your name"></div>` : ''}
+                        <div><label>Email</label><input id="auth-email" type="email" placeholder="you@example.com"></div>
+                        ${!isReset ? `<div><label>Password</label><input id="auth-pass" type="password" placeholder="Min 6 characters"></div>` : ''}
+                        ${S.authError ? `<div class="text-xs text-danger">${S.authError}</div>` : ''}
+                        <button class="btn btn-accent w-full" onclick="handleAuth()">${isReset ? 'Send Reset Link' : isLogin ? 'Log In' : 'Sign Up'}</button>
+                    </div>
+                    <div class="mt-4 text-center text-xs text-txt-3">
+                        ${isReset ? `<button class="hover:text-txt transition-colors" onclick="S.authMode='login';S.authError='';render()">Back to login</button>`
+                        : isLogin ? `<button class="hover:text-txt transition-colors" onclick="S.authMode='signup';S.authError='';render()">Create account</button>
+                            <span class="mx-2">·</span>
+                            <button class="hover:text-txt transition-colors" onclick="S.authMode='reset';S.authError='';render()">Forgot password?</button>`
+                        : `<button class="hover:text-txt transition-colors" onclick="S.authMode='login';S.authError='';render()">Already have an account</button>`}
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        function renderOnboarding() {
+            const steps = ['Subjects', 'Tasks', 'Habits', 'Rewards'];
+            const step = S.onboardStep;
+            return `<div class="min-h-screen flex items-center justify-center p-6 fade-in">
+                <div class="w-full max-w-md">
+                    <div class="text-center mb-6">
+                        <div class="text-xs font-semibold tracking-[0.3em] uppercase text-txt-3 mb-2">GETTING STARTED</div>
+                        <div class="text-lg font-medium">Step ${step + 1} of 4 — ${steps[step]}</div>
+                    </div>
+                    <div class="bg-surface border border-border rounded-lg p-5">
+                        ${step === 0 ? renderOnboardSubjects() : step === 1 ? renderOnboardTasks() : step === 2 ? renderOnboardHabits() : renderOnboardRewards()}
+                    </div>
+                    <div class="flex items-center justify-between mt-4">
+                        <button class="btn btn-ghost btn-sm" onclick="skipOnboard()">Skip all</button>
+                        <button class="btn btn-accent btn-sm" onclick="nextOnboard()">${step < 3 ? 'Next' : 'Start Studying'}</button>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        function renderOnboardSubjects() {
+            return `<div class="space-y-3">
+                <div class="text-xs text-txt-3 mb-2">Add your subjects to organize your studies.</div>
+                <div><label>Name</label><input id="ob-subj-name" placeholder="Physics"></div>
+                <div><label>Code</label><input id="ob-subj-code" placeholder="PHYS"></div>
+                <button class="btn btn-ghost btn-sm w-full" onclick="addOnboardSubject()">Add Subject</button>
+                ${S.subjects.length ? `<div class="mt-3 space-y-1">${S.subjects.map(s => `<div class="text-xs text-txt-2">${escHtml(s.name)} (${escHtml(s.code || '')})</div>`).join('')}</div>` : ''}
+            </div>`;
+        }
+
+        function renderOnboardTasks() {
+            return `<div class="space-y-3">
+                <div class="text-xs text-txt-3 mb-2">Add some tasks to get started.</div>
+                <div><label>Title</label><input id="ob-task-title" placeholder="Read Chapter 3"></div>
+                <button class="btn btn-ghost btn-sm w-full" onclick="addOnboardTask()">Add Task</button>
+                ${S.tasks.length ? `<div class="mt-3 space-y-1">${S.tasks.slice(0,5).map(t => `<div class="text-xs text-txt-2">${escHtml(t.title)}</div>`).join('')}</div>` : ''}
+            </div>`;
+        }
+
+        function renderOnboardHabits() {
+            return `<div class="space-y-3">
+                <div class="text-xs text-txt-3 mb-2">Set up daily habits to build consistency.</div>
+                <div><label>Name</label><input id="ob-habit-name" placeholder="Daily Revision"></div>
+                <button class="btn btn-ghost btn-sm w-full" onclick="addOnboardHabit()">Add Habit</button>
+                ${S.habits.length ? `<div class="mt-3 space-y-1">${S.habits.map(h => `<div class="text-xs text-txt-2">${escHtml(h.name)}</div>`).join('')}</div>` : ''}
+            </div>`;
+        }
+
+        function renderOnboardRewards() {
+            return `<div class="space-y-3">
+                <div class="text-xs text-txt-3 mb-2">Create rewards to redeem with your XP.</div>
+                <div><label>Name</label><input id="ob-reward-name" placeholder="Movie Night"></div>
+                <div><label>XP Cost</label><input id="ob-reward-cost" type="number" placeholder="500"></div>
+                <button class="btn btn-ghost btn-sm w-full" onclick="addOnboardReward()">Add Reward</button>
+                ${S.rewards.length ? `<div class="mt-3 space-y-1">${S.rewards.map(r => `<div class="text-xs text-txt-2">${escHtml(r.name)} — ${r.xp_cost}XP</div>`).join('')}</div>` : ''}
+            </div>`;
+        }
+
+        function renderDashboard() {
+            const xp = totalXP();
+            const lv = level();
+            const pct = overallProgress();
+            const totalTasks = S.tasks.length;
+            const doneTasks = S.tasks.filter(t => t.status === 'DONE').length;
+            const todayTasks = S.tasks.filter(t => t.due_date === todayStr() && t.status !== 'DONE');
+            const overdueTasks = S.tasks.filter(t => isOverdue(t.due_date) && t.status !== 'DONE');
+            const unscheduledTasks = S.tasks.filter(t => !t.due_date && t.status !== 'DONE'); // <--- ADDED THIS LINE
+            const importantUpcoming = S.tasks.filter(t => t.status !== 'DONE' && t.due_date && t.due_date > todayStr()).sort((a,b) => a.due_date.localeCompare(b.due_date)).slice(0,3);
+            const todayHabits = S.habits.filter(h => h.active);
+            const recentXP = S.xpTransactions.slice(-5).reverse();
+            const streak = bestStreakAll();
+
+            return `<div class="page-enter space-y-8 w-full max-w-7xl mx-auto">
+                <div>
+                    <div class="text-[10px] font-semibold tracking-[0.3em] uppercase text-txt-3 mb-1">STUDY</div>
+                    <div class="text-sm text-txt-2">Academic Command Center</div>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 2xl:grid-cols-6 gap-3 w-full">
+                    <div class="bg-surface border border-border rounded-lg p-3">
+                        <div class="text-[10px] font-medium tracking-wider uppercase text-txt-3">Level</div>
+                        <div class="text-lg font-semibold tabular mt-0.5">${String(lv).padStart(2,'0')}</div>
+                    </div>
+                    <div class="bg-surface border border-border rounded-lg p-3">
+                        <div class="text-[10px] font-medium tracking-wider uppercase text-txt-3">XP</div>
+                        <div class="text-lg font-semibold tabular mt-0.5">${fmtNum(Math.max(0,xp))}</div>
+                    </div>
+                    <div class="bg-surface border border-border rounded-lg p-3">
+                        <div class="text-[10px] font-medium tracking-wider uppercase text-txt-3">Tasks</div>
+                        <div class="text-lg font-semibold tabular mt-0.5">${totalTasks}</div>
+                    </div>
+                    <div class="bg-surface border border-border rounded-lg p-3">
+                        <div class="text-[10px] font-medium tracking-wider uppercase text-txt-3">Streak</div>
+                        <div class="text-lg font-semibold tabular mt-0.5">${streak}d</div>
+                    </div>
+                    <div class="hidden 2xl:block bg-surface border border-border rounded-lg p-3 opacity-50">
+                        <div class="text-[10px] font-medium tracking-wider uppercase text-txt-3">Done</div>
+                        <div class="text-lg font-semibold tabular mt-0.5">${doneTasks}</div>
+                    </div>
+                    <div class="hidden 2xl:block bg-surface border border-border rounded-lg p-3 opacity-50">
+                        <div class="text-[10px] font-medium tracking-wider uppercase text-txt-3">Progress</div>
+                        <div class="text-lg font-semibold tabular mt-0.5">${pct}%</div>
+                    </div>
+                </div>
+                <div class="bg-surface border border-border rounded-lg p-3 w-full">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-[10px] font-medium tracking-wider uppercase text-txt-3">Level ${lv} Progress</span>
+                        <span class="text-[10px] text-txt-3 tabular">${fmtNum(xpInLevel())} / ${fmtNum(xpNeededForCurrentLevel())} XP</span>
+                    </div>
+                    <div class="h-1.5 bg-border rounded-full overflow-hidden">
+                        <div class="bar-fill h-full bg-accent rounded-full" style="width:${(xpInLevel()/xpNeededForCurrentLevel())*100}%"></div>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 w-full">
+                    <!-- Today Section -->
+                    <div class="lg:col-span-2">
+                        ${sectionTitle('TODAY')}
+                        <div class="bg-surface border border-border rounded-lg p-4 h-full">
+                            ${overdueTasks.length ? `<div class="mb-3"><div class="text-[10px] font-semibold text-danger uppercase tracking-wider mb-2">Overdue</div>${overdueTasks.map(t => taskItem(t, true)).join('')}</div>` : ''}
+                            ${todayTasks.length ? `<div class="mb-3"><div class="text-[10px] font-semibold text-warn uppercase tracking-wider mb-2">Due Today</div>${todayTasks.map(t => taskItem(t, true)).join('')}</div>` : ''}
+                            ${unscheduledTasks.length ? `<div class="mb-3"><div class="text-[10px] font-semibold text-txt-3 uppercase tracking-wider mb-2">Unscheduled</div>${unscheduledTasks.map(t => taskItem(t, true)).join('')}</div>` : ''}
+                            ${importantUpcoming.length ? `<div class="mb-3"><div class="text-[10px] font-semibold text-txt-3 uppercase tracking-wider mb-2">Upcoming</div>${importantUpcoming.map(t => taskItem(t, true)).join('')}</div>` : ''}
+                            ${todayHabits.length ? `<div><div class="text-[10px] font-semibold text-txt-3 uppercase tracking-wider mb-2">Habits</div>${todayHabits.map(h => habitItem(h)).join('')}</div>` : ''}
+                            ${!overdueTasks.length && !todayTasks.length && !unscheduledTasks.length && !importantUpcoming.length && !todayHabits.length ? emptyState('NOTHING TODAY', 'You\'re clear.') : ''}
+                        </div>
+                    </div>
+                    <!-- Overall Progress -->
+                    <div>
+                        ${sectionTitle('OVERALL PROGRESS')}
+                        <div class="bg-surface border border-border rounded-lg p-5 flex flex-col items-center h-full justify-center">
+                            ${progressRing(pct, 96, 6)}
+                            <div class="text-xs text-txt-2 mt-2 tabular">${doneTasks} / ${totalTasks} tasks completed</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <div class="flex items-center justify-between mb-3">
+                        ${sectionTitle('SUBJECTS')}
+                        <button class="btn btn-ghost btn-sm spring-btn" onclick="addSubject()">${IC.plus} Add</button>
+                    </div>
+                    ${S.subjects.length ? `<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6 gap-3 stagger w-full">${S.subjects.map(s => subjectCard(s)).join('')}</div>` : emptyState('NO SUBJECTS', 'Add your first subject.')}
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 2xl:grid-cols-4 gap-3 w-full">
+                    <div class="bg-surface border border-border rounded-lg p-4">
+                        ${sectionTitle('RECENT ACTIVITY')}
+                        ${recentXP.length ? recentXP.map(xp => `<div class="flex items-center gap-2 py-1">
+                            <span class="text-xs font-medium tabular ${xp.amount > 0 ? 'text-accent' : 'text-danger'}">${xp.amount > 0 ? '+' : ''}${xp.amount} XP</span>
+                            <span class="text-xs text-txt-3 truncate">${escHtml(xp.description || '')}</span>
+                        </div>`).join('') : emptyState('NO ACTIVITY', 'Complete a task.')}
+                    </div>
+                    <div class="bg-surface border border-border rounded-lg p-4">
+                        <div class="flex items-center justify-between mb-3">
+                            ${sectionTitle('RESOURCES')}
+                            <button class="btn btn-ghost btn-sm" onclick="navigate('resources')">All</button>
+                        </div>
+                        ${S.resources.length ? S.resources.slice(0,3).map(r => `<div class="py-1.5"><div class="text-xs font-medium truncate">${escHtml(r.title)}</div><div class="text-[10px] text-txt-3">${r.type}</div></div>`).join('') : emptyState('NO RESOURCES', 'Add study materials.')}
+                    </div>
+                    <div class="bg-surface border border-border rounded-lg p-4">
+                        <div class="flex items-center justify-between mb-3">
+                            ${sectionTitle('REWARDS')}
+                            <button class="btn btn-ghost btn-sm" onclick="navigate('rewards')">All</button>
+                        </div>
+                        ${S.rewards.filter(r => r.active).length ? S.rewards.filter(r => r.active).slice(0,3).map(r => `<div class="flex items-center justify-between py-1.5">
+                            <span class="text-xs font-medium truncate">${escHtml(r.name)}</span>
+                            <span class="text-[10px] text-accent tabular">${r.xp_cost}XP</span>
+                        </div>`).join('') : emptyState('NO REWARDS', 'Set up rewards.')}
+                    </div>
+                    <div class="hidden 2xl:block bg-surface border border-border rounded-lg p-4">
+                        ${sectionTitle('SYSTEM STATUS')}
+                        <div class="text-xs text-txt-3 space-y-2 pt-2">
+                            <div class="flex justify-between"><span>Database:</span><span class="text-ok">Connected</span></div>
+                            <div class="flex justify-between"><span>User:</span><span class="text-txt-2 truncate ml-2">${escHtml(S.user?.email)}</span></div>
+                        </div>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        function renderSubjects() {
+            return `<div class="page-enter space-y-4 w-full">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <div class="text-sm font-semibold">Subjects</div>
+                        <div class="text-xs text-txt-3">${S.subjects.length} total</div>
+                    </div>
+                    <button class="btn btn-accent btn-sm spring-btn" onclick="addSubject()">${IC.plus} Add Subject</button>
+                </div>
+                ${S.subjects.length ? `<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 stagger w-full">${S.subjects.map(s => subjectCard(s)).join('')}</div>` : emptyState('NO SUBJECTS', 'Create your first subject to organize your studies.')}
+            </div>`;
+        }
+
+        function renderSubjectDetail() {
+            const subj = S.subjects.find(s => s.id === S.pageParam);
+            if (!subj) return emptyState('SUBJECT NOT FOUND', 'It may have been deleted.');
+            const pct = subjectProgress(subj);
+            const tasks = S.tasks.filter(t => t.subject_id === subj.id);
+            const done = tasks.filter(t => t.status === 'DONE').length;
+            const xp = subjectXP(subj.id);
+            const pending = tasks.filter(t => t.status !== 'DONE').sort((a,b) => (a.due_date||'z').localeCompare(b.due_date||'z'));
+            const completed = tasks.filter(t => t.status === 'DONE').slice(-5).reverse();
+            const res = S.resources.filter(r => r.subject_id === subj.id);
+
+            return `<div class="page-enter space-y-5">
+                <div class="flex items-center gap-2">
+                    <button class="btn btn-ghost btn-sm" onclick="navigate('subjects')">${IC.arrow}</button>
+                    <div>
+                        <div class="text-sm font-semibold">${escHtml(subj.name)}</div>
+                        <div class="text-xs text-txt-3 uppercase">${escHtml(subj.code || '')}</div>
+                    </div>
+                </div>
+                <div class="bg-surface border border-border rounded-lg p-5 flex flex-col items-center">
+                    ${progressRing(pct, 96, 6)}
+                    <div class="text-xs text-txt-2 mt-2 tabular">${done} / ${tasks.length} tasks completed</div>
+                    <div class="text-xs text-accent tabular mt-0.5">+${fmtNum(xp)} XP earned</div>
+                </div>
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        ${sectionTitle('PENDING TASKS')}
+                        <button class="btn btn-ghost btn-sm" onclick="addTask('${subj.id}')">${IC.plus}</button>
+                    </div>
+                    <div class="bg-surface border border-border rounded-lg p-3">
+                        ${pending.length ? pending.map(t => taskItem(t)).join('') : emptyState('ALL CLEAR', 'No pending tasks.')}
+                    </div>
+                </div>
+                ${completed.length ? `<div>
+                    ${sectionTitle('RECENTLY COMPLETED')}
+                    <div class="bg-surface border border-border rounded-lg p-3">
+                        ${completed.map(t => taskItem(t)).join('')}
+                    </div>
+                </div>` : ''}
+                ${res.length ? `<div>
+                    ${sectionTitle('RESOURCES')}
+                    <div class="bg-surface border border-border rounded-lg p-3 space-y-2">
+                        ${res.map(r => `<div class="flex items-center justify-between py-1">
+                            <div><div class="text-xs font-medium">${escHtml(r.title)}</div><div class="text-[10px] text-txt-3">${r.type}</div></div>
+                             ${r.url ? `<a href="javascript:void(0)" onclick="openResource('${r.id}')" class="text-accent">${IC.link}</a>` : ''}
+                        </div>`).join('')}
+                    </div>
+                </div>` : ''}
+            </div>`;
+        }
+
+        function renderTasks() {
+            const subjectOpts = [{value: 'all', label: 'All Domains'}, ...S.subjects.map(s => ({value: s.id, label: s.name}))];
+            const statusOpts = [{value: 'all', label: 'All Phases'}, ...STATUSES.map(s => ({value: s, label: statusLabel(s)}))];
+            const priorityOpts = [{value: 'all', label: 'All Tiers'}, ...PRIORITIES.map(p => ({value: p, label: p}))];
+            const sortOpts = [
+                {value: 'due_date', label: 'Deadline'}, 
+                {value: 'priority', label: 'Tier'}, 
+                {value: 'created', label: 'Recent'}
+            ];
+
+            return `<div class="page-enter space-y-4">
+                <div class="flex items-center justify-between">
+                    <div class="text-sm font-semibold">Tasks</div>
+                    <button class="btn btn-accent btn-sm spring-btn" onclick="addTask()">${IC.plus} Add Task</button>
+                </div>
+                <div class="flex flex-wrap items-center gap-3">
+                    <div class="relative flex-1 min-w-[180px]">
+                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-txt-3">${IC.search}</span>
+                        <input class="pl-8" placeholder="    Search tasks..." value="${escHtml(S.taskSearch)}" oninput="S.taskSearch=this.value; document.getElementById('task-list-container').innerHTML = renderTaskList()">
+                    </div>
+                    ${renderCustomSelect('filter-subj', subjectOpts, S.taskFilter.subject, 'taskFilter.subject')}
+                    ${renderCustomSelect('filter-status', statusOpts, S.taskFilter.status, 'taskFilter.status')}
+                    ${renderCustomSelect('filter-prio', priorityOpts, S.taskFilter.priority, 'taskFilter.priority')}
+                    ${renderCustomSelect('filter-sort', sortOpts, S.taskSort, 'taskSort')}
+                </div>
+                <div id="task-list-container">
+                    ${renderTaskList()}
+                </div>
+            </div>`;
+        }
+
+        function renderTaskList() {
+            let tasks = [...S.tasks];
+            if (S.taskFilter.subject !== 'all') tasks = tasks.filter(t => t.subject_id === S.taskFilter.subject);
+            if (S.taskFilter.status !== 'all') tasks = tasks.filter(t => t.status === S.taskFilter.status);
+            if (S.taskFilter.priority !== 'all') tasks = tasks.filter(t => t.priority === S.taskFilter.priority);
+            if (S.taskSearch) {
+                const q = S.taskSearch.toLowerCase();
+                tasks = tasks.filter(t => t.title.toLowerCase().includes(q) || (t.description||'').toLowerCase().includes(q));
+            }
+            if (S.taskSort === 'due_date') tasks.sort((a,b) => (a.due_date||'z').localeCompare(b.due_date||'z'));
+            else if (S.taskSort === 'priority') {
+                const p = {HIGH:0,MEDIUM:1,LOW:2};
+                tasks.sort((a,b) => p[a.priority] - p[b.priority]);
+            } else tasks.sort((a,b) => b.created_at.localeCompare(a.created_at));
+
+            return `<div class="bg-surface border border-border rounded-lg p-3">
+                ${tasks.length ? tasks.map(t => taskItem(t)).join('') : emptyState('NO TASKS', 'Create your first task.')}
+            </div>`;
+        }
+
+        function renderHabits() {
+            const active = S.habits.filter(h => h.active);
+            const inactive = S.habits.filter(h => !h.active);
+            return `<div class="page-enter space-y-4">
+                <div class="flex items-center justify-between">
+                    <div class="text-sm font-semibold">Habits</div>
+                    <button class="btn btn-accent btn-sm spring-btn" onclick="addHabit()">${IC.plus} Add Habit</button>
+                </div>
+                <div class="bg-surface border border-border rounded-lg p-3">
+                    ${active.length ? active.map(h => habitItem(h)).join('') : emptyState('NO HABITS', 'Build consistency with daily habits.')}
+                </div>
+                ${inactive.length ? `<div>
+                    ${sectionTitle('INACTIVE')}
+                    <div class="bg-surface border border-border rounded-lg p-3 opacity-50">
+                        ${inactive.map(h => habitItem(h)).join('')}
+                    </div>
+                </div>` : ''}
+            </div>`;
+        }
+
+        function renderResources() {
+            const typeOpts = [{value: 'all', label: 'All Formats'}, ...RESOURCE_TYPES.map(t => ({value: t, label: t}))];
+            const hasSelected = S.selectedResources.length > 0;
+
+            return `<div class="page-enter space-y-4">
+                <div class="flex items-center justify-between">
+                    <div class="text-sm font-semibold">Resources</div>
+                    <button class="btn btn-accent btn-sm spring-btn" onclick="addResource()">${IC.plus} Add Resource</button>
+                </div>
+                
+                <div id="drop-zone" class="border-2 border-dashed border-border-2 rounded-lg p-6 text-center cursor-pointer transition-colors hover:border-accent" 
+                    ondragover="event.preventDefault(); this.classList.add('border-accent', 'bg-accent-dim');" 
+                    ondragleave="this.classList.remove('border-accent', 'bg-accent-dim');" 
+                    ondrop="handleFileDrop(event)" 
+                    onclick="document.getElementById('file-input').click()">
+                    <input type="file" id="file-input" class="hidden" multiple onchange="handleFileInput(event)">
+                    <div class="text-txt-3">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mx-auto mb-2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+                        <div class="text-sm font-medium text-txt-2">Drop files here to upload</div>
+                        <div class="text-xs mt-1">Select multiple files to upload them with details</div>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3">
+                    <div class="relative flex-1 min-w-[180px]">
+                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-txt-3">${IC.search}</span>
+                        <input id="resource-search-input" class="pl-8" placeholder="    Search resources..." value="${escHtml(S.resourceSearch)}" oninput="handleResourceSearch(this.value)">
+                    </div>
+                    ${renderCustomSelect('filter-res', typeOpts, S.resourceFilter, 'resourceFilter')}
+                    <div id="bulk-delete-container" class="${hasSelected ? '' : 'hidden'}">
+                        <button class="btn btn-danger btn-sm" onclick="deleteSelectedResources()">${IC.trash} Delete Selected (<span id="selected-count">${S.selectedResources.length}</span>)</button>
+                    </div>
+                </div>
+
+                <div id="resource-list-container">
+                    ${renderResourceList()}
+                </div>
+            </div>`;
+        }
+
+        function renderResourceList() {
+            let resources = [...S.resources];
+            if (S.resourceSearch) {
+                const q = S.resourceSearch.toLowerCase();
+                resources = resources.filter(r => r.title.toLowerCase().includes(q) || (r.description||'').toLowerCase().includes(q));
+            }
+            if (S.resourceFilter !== 'all') resources = resources.filter(r => r.type === S.resourceFilter);
+
+            if (resources.length === 0) return emptyState('NO RESOURCES', 'Add your first study resource.');
+
+            return `<div class="space-y-6">
+                ${S.subjects.map(subj => {
+                    const subjResources = resources.filter(r => r.subject_id === subj.id);
+                    if (subjResources.length === 0) return '';
+                    return `
+                        <div>
+                            ${sectionTitle(escHtml(subj.name.toUpperCase()) || escHtml(subj.code.toUpperCase()))}
+                            <div class="space-y-2 stagger">
+                                ${subjResources.map(r => resourceItem(r)).join('')}
+                            </div>
+                        </div>
+                    `;
+                }).join('') + 
+                (resources.filter(r => !r.subject_id).length > 0 ? `
+                    <div>
+                        ${sectionTitle('UNASSIGNED')}
+                        <div class="space-y-2 stagger">
+                            ${resources.filter(r => !r.subject_id).map(r => resourceItem(r)).join('')}
+                        </div>
+                    </div>
+                ` : '')}
+            </div>`;
+        }
+
+        function resourceItem(r) {
+            const isSelected = S.selectedResources.includes(r.id);
+            return `<div class="bg-surface border ${isSelected ? 'border-accent' : 'border-border'} rounded-lg p-3 hover:border-border-2 transition-colors group">
+                <div class="flex items-start justify-between">
+                    <div class="flex items-start gap-3 flex-1 min-w-0">
+                        <div class="task-check ${isSelected ? 'done' : ''} mt-1 flex-shrink-0" onclick="toggleResourceSelection('${r.id}')">
+                            ${isSelected ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--c-bg)" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="text-sm font-medium">${escHtml(r.title)}</div>
+                            <div class="flex items-center gap-2 mt-0.5">
+                                <span class="text-[10px] text-accent uppercase">${r.type}</span>
+                                <span class="text-[10px] text-txt-3">${fmtDate(r.created_at?.split('T')[0])}</span>
+                            </div>
+                            ${r.description ? `<div class="text-xs text-txt-3 mt-1">${escHtml(r.description)}</div>` : ''}
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity ml-2">
+                         ${r.url ? `<a href="javascript:void(0)" onclick="openResource('${r.id}')" class="text-accent">${IC.link}</a>` : ''}
+                        <button class="btn btn-ghost btn-sm" onclick="editResource('${r.id}')">${IC.edit}</button>
+                        <button class="btn btn-ghost btn-sm" onclick="deleteResource('${r.id}')">${IC.trash}</button>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        function renderRewards() {
+            const xp = totalXP();
+            const active = S.rewards.filter(r => r.active);
+            return `<div class="page-enter space-y-4 w-full">
+                <div class="flex items-center justify-between">
+                    <div class="text-sm font-semibold">Rewards</div>
+                    <button class="btn btn-accent btn-sm" onclick="addReward()">${IC.plus} Add Reward</button>
+                </div>
+                <div class="bg-surface border border-border rounded-lg p-3 flex items-center justify-between">
+                    <span class="text-xs text-txt-3">Available XP</span>
+                    <span class="text-sm font-semibold tabular text-accent">${fmtNum(Math.max(0, xp))} XP</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 w-full">
+                    ${active.length ? active.map(r => {
+                        const canRedeem = xp >= r.xp_cost;
+                        return `<div class="bg-surface border border-border rounded-lg p-4 group flex flex-col">
+                            <div class="flex items-start justify-between mb-4">
+                                <div class="text-sm font-medium">${escHtml(r.name)}</div>
+                                <div class="text-xs font-semibold tabular text-accent">${r.xp_cost} XP</div>
+                            </div>
+                            ${r.description ? `<div class="text-xs text-txt-3 mb-4 flex-grow">${escHtml(r.description)}</div>` : '<div class="flex-grow"></div>'}
+                            <div class="flex items-center gap-2 mt-auto">
+                                <button class="btn ${canRedeem ? 'btn-accent' : 'btn-ghost opacity-40'} btn-sm flex-1" onclick="redeemReward('${r.id}')" ${canRedeem ? '' : 'disabled'}>Redeem</button>
+                                <button class="btn btn-ghost btn-sm" onclick="editReward('${r.id}')">${IC.edit}</button>
+                                <button class="btn btn-ghost btn-sm" onclick="deleteReward('${r.id}')">${IC.trash}</button>
+                            </div>
+                        </div>`;
+                    }).join('') : `<div class="col-span-full text-center py-10"><div class="text-sm font-medium text-txt-3 mb-1">NO REWARDS</div><div class="text-xs text-txt-3">Create rewards to redeem with XP.</div></div>`}
+                </div>
+            </div>`;
+        }
+
+        function renderProgress() {
+            const xp = totalXP();
+            const lv = level();
+            const pct = overallProgress();
+            const doneTasks = S.tasks.filter(t => t.status === 'DONE').length;
+            const totalTasks = S.tasks.length;
+            const recentXP = S.xpTransactions.slice(-5).reverse();
+
+            return `<div class="page-enter space-y-5">
+                <div class="text-sm font-semibold">Progress</div>
+                <div class="bg-surface border border-border rounded-lg p-5 flex flex-col items-center">
+                    ${progressRing(pct, 96, 6)}
+                    <div class="text-xs text-txt-2 mt-2 tabular">${doneTasks} / ${totalTasks} tasks completed</div>
+                    <div class="text-xs text-accent tabular mt-0.5">Level ${lv} · ${fmtNum(Math.max(0,xp))} XP</div>
+                </div>
+                <div class="bg-surface border border-border rounded-lg p-3 w-full">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-[10px] font-medium tracking-wider uppercase text-txt-3">Level ${lv} Progress</span>
+                        <span class="text-[10px] text-txt-3 tabular">${fmtNum(xpInLevel())} / ${fmtNum(xpNeededForCurrentLevel())} XP</span>
+                    </div>
+                    <div class="h-1.5 bg-border rounded-full overflow-hidden">
+                        <div class="bar-fill h-full bg-accent rounded-full" style="width:${(xpInLevel()/xpNeededForCurrentLevel())*100}%"></div>
+                    </div>
+                </div>
+                <div>
+                    ${sectionTitle('SUBJECT PROGRESS')}
+                    ${S.subjects.length ? `<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 stagger w-full">${S.subjects.map(s => subjectCard(s)).join('')}</div>` : emptyState('NO SUBJECTS', 'Add a subject to see progress here.')}
+                </div>
+                <div>
+                    ${sectionTitle('RECENT ACTIVITY')}
+                    <div class="bg-surface border border-border rounded-lg p-4">
+                        ${recentXP.length ? recentXP.map(xp => `<div class="flex items-center gap-2 py-1">
+                            <span class="text-xs font-medium tabular ${xp.amount > 0 ? 'text-accent' : 'text-danger'}">${xp.amount > 0 ? '+' : ''}${xp.amount} XP</span>
+                            <span class="text-xs text-txt-3 truncate">${escHtml(xp.description || '')}</span>
+                        </div>`).join('') : emptyState('NO ACTIVITY', 'Complete a task.')}
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        function renderThemeList() {
+            const themeTab = S.themeTab || 'presets';
+            const activeTheme = S.theme || 'alduin';
+            let themeHtml = '';
+            
+            if (themeTab === 'presets') {
+                let themesArray = Object.values(THEMES);
+                
+                if (S.customTheme || localStorage.getItem('sq_custom_theme')) {
+                    if (!S.customTheme) S.customTheme = JSON.parse(localStorage.getItem('sq_custom_theme'));
+                    themesArray.push({ ...S.customTheme, name: 'custom' });
+                }
+
+                themesArray.sort((a, b) => {
+                    const aFav = S.favoriteThemes.includes(a.name);
+                    const bFav = S.favoriteThemes.includes(b.name);
+                    if (aFav && !bFav) return -1;
+                    if (!aFav && bFav) return 1;
+                    return 0;
+                });
+
+                themeHtml = themesArray.map(t => {
+                    const isCustom = t.name === 'custom';
+                    const onClickCall = isCustom ? `loadCustomPreset()` : `setTheme('${t.name}')`;
+                    const isFav = S.favoriteThemes.includes(t.name);
+                    const displayName = isCustom ? 'Custom' : t.name;
+                    
+                    return `
+                        <button onclick="${onClickCall}" class="w-full flex items-center justify-between p-3 rounded-lg border ${activeTheme === t.name ? 'border-accent bg-surface-2' : 'border-border hover:border-border-2'} transition-colors">
+                            <div class="flex items-center gap-3">
+                                <span onclick="event.stopPropagation(); toggleFavoriteTheme('${t.name}');" class="cursor-pointer ${isFav ? 'text-accent' : 'text-txt-3'} hover:scale-110 transition-transform">${IC.star}</span>
+                                <span class="text-sm capitalize">${displayName}</span>
+                            </div>
+                            <div class="flex gap-1.5">
+                                <span class="w-3 h-3 rounded-full border border-black/20" style="background:${t.bg}"></span>
+                                <span class="w-3 h-3 rounded-full border border-black/20" style="background:${t.surface}"></span>
+                                <span class="w-3 h-3 rounded-full border border-black/20" style="background:${t.accent}"></span>
+                            </div>
+                        </button>
+                    `;
+                }).join('');
+            } else {
+                if (!S.customTheme) {
+                    const baseTheme = activeTheme && activeTheme !== 'custom' ? THEMES[activeTheme] : THEMES['alduin'];
+                    S.customTheme = JSON.parse(JSON.stringify(baseTheme));
+                }
+                const custom = S.customTheme;
+                themeHtml = `
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between">
+                            <label class="w-20 mb-0 flex-shrink-0" >Background</label>
+                            <input type="color" class="flex-1" value="${custom.bg}" onchange="setCustomTheme('bg', this.value)">
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <label class="w-20 mb-0 flex-shrink-0" >Surface</label>
+                            <input type="color" class="flex-1" value="${custom.surface}" onchange="setCustomTheme('surface', this.value)">
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <label class="w-20 mb-0 flex-shrink-0" >Accent</label>
+                            <input type="color" class="flex-1" value="${custom.accent}" onchange="setCustomTheme('accent', this.value)">
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <label class="w-20 mb-0 flex-shrink-0" >Text</label>
+                            <input type="color" class="flex-1" value="${custom.txt}" onchange="setCustomTheme('txt', this.value)">
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <label class="w-20 mb-0 flex-shrink-0" >Border</label>
+                            <input type="color" class="flex-1" value="${custom.border}" onchange="setCustomTheme('border', this.value)">
+                        </div>
+                    </div>
+                `;
+            }
+            return themeHtml;
+        }
+
+        function renderSettings() {
+            const name = S.profile?.display_name || '';
+            const email = S.user?.email || '';
+            const themeTab = S.themeTab || 'presets';
+
+            return `<div class="page-enter space-y-6 w-full">
+                <div class="text-sm font-semibold">Settings</div>
+                <!-- Responsive Grid for Settings Cards -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 w-full mx-auto">
+                        <div>
+                            <label>Display Name</label>
+                            <input id="set-name" value="${escHtml(name)}">
+                        </div>
+                        <div>
+                            <label>Email</label>
+                            <input value="${escHtml(email)}" disabled class="opacity-50">
+                        </div>
+                        <button class="btn btn-accent btn-sm" onclick="saveSettings()">Save</button>
+                    </div>
+                    
+                    <div class="bg-surface border border-border rounded-lg p-5 space-y-4">
+                        <div class="text-sm font-semibold text-txt-2">Appearance</div>
+                        <div class="text-xs text-txt-3">Completely change the look and feel of the website by picking one of the presets, or by creating your own completely custom theme.</div>
+                        
+                        <div class="flex gap-2 border-b border-border relative theme-tabs" id="theme-tabs">
+                            <div class="theme-tab-indicator" id="theme-tab-indicator"></div>
+                            <button class="theme-tab-btn px-4 py-2 text-xs font-medium ${themeTab === 'presets' ? 'text-accent' : 'text-txt-3'}" data-tab="presets" onclick="setThemeTab('presets')">Presets</button>
+                            <button class="theme-tab-btn px-4 py-2 text-xs font-medium ${themeTab === 'custom' ? 'text-accent' : 'text-txt-3'}" data-tab="custom" onclick="setThemeTab('custom')">Custom</button>
+                        </div>
+                        
+                        <div id="theme-list-container" class="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full">
+                            ${renderThemeList()}
+                        </div>
+                    </div>
+
+                    <div class="bg-surface border border-border rounded-lg p-5 space-y-3">
+                        <div class="text-sm font-semibold text-txt-2">Account</div>
+                        <button class="btn btn-ghost btn-sm" onclick="handleSignOut()">${IC.log} Log Out</button>
+                    </div>
+                    
+                    <div class="bg-surface border border-border rounded-lg p-5 space-y-3">
+                        <div class="text-sm font-semibold text-txt-2">Danger Zone</div>
+                        <button class="btn btn-danger btn-sm" onclick="confirmResetProgress()">Reset Progress to Level 1</button>
+                        <button class="btn btn-danger btn-sm" onclick="disconnectSupabase()">Disconnect Supabase</button>
+                    </div>
+                </div>
+            </div>`;
+        }
+        
+        window.setThemeTab = function(tab) {
+            S.themeTab = tab;
+            document.querySelectorAll('.theme-tab-btn').forEach(b => {
+                b.classList.toggle('text-accent', b.dataset.tab === tab);
+                b.classList.toggle('text-txt-3', b.dataset.tab !== tab);
+            });
+            document.getElementById('theme-list-container').innerHTML = renderThemeList();
+            positionThemeTabIndicator();
+        };
+
+        window.resetProgress = async function() {
+            try {
+                // Delete every XP transaction row for this user — totalXP()/level() are entirely derived from this table.
+                const { error } = await S.supabase.from('xp_transactions').delete().eq('user_id', S.user.id);
+                if (error) throw error;
+                S.xpTransactions = [];
+                closeModal();
+                render();
+                toast('Progress reset to Level 1', 'ok');
+            } catch (e) {
+                console.error('Reset progress error:', e);
+                toast('Failed to reset progress', 'err');
+            }
+        };
+
+        window.confirmResetProgress = function() {
+            showModal('Reset Progress?', `
+                <div class="space-y-4">
+                    <div class="text-sm text-txt-2">This will erase all your XP and take you back to <strong>Level 1</strong>. Your subjects, tasks, habits, resources, and rewards will NOT be deleted — only your XP history.</div>
+                    <div class="text-xs text-danger">This cannot be undone.</div>
+                    <div class="flex gap-2">
+                        <button class="btn btn-ghost flex-1" onclick="closeModal()">Cancel</button>
+                        <button class="btn btn-danger flex-1" onclick="resetProgress()">Reset to Level 1</button>
+                    </div>
+                </div>
+            `);
+        };
+
+        function positionThemeTabIndicator(instant = false) {
+            const container = document.getElementById('theme-tabs');
+            const indicator = document.getElementById('theme-tab-indicator');
+            if (!container || !indicator) return;
+            const activeBtn = container.querySelector(`.theme-tab-btn[data-tab="${S.themeTab}"]`);
+            if (!activeBtn) return;
+            if (instant) indicator.style.transition = 'none';
+            indicator.style.width = `${activeBtn.offsetWidth}px`;
+            indicator.style.transform = `translateX(${activeBtn.offsetLeft}px)`;
+            if (instant) {
+                void indicator.offsetWidth; // force reflow before re-enabling transition
+                indicator.style.transition = '';
+            }
+        }
+
+        function renderApp() {
+            const page = S.page === 'subject' ? 'subjectDetail' : S.page;
+            const pages = {
+                dashboard: renderDashboard,
+                subjects: renderSubjects,
+                subjectDetail: renderSubjectDetail,
+                tasks: renderTasks,
+                habits: renderHabits,
+                resources: renderResources,
+                rewards: renderRewards,
+                progress: renderProgress,
+                settings: renderSettings
+            };
+            const content = S.loading ? `<div class="space-y-3">${loadingSkeleton(6)}</div>` : (pages[page] || renderDashboard)();
+
+            return `
+            <div class="flex min-h-screen w-full">
+                <!-- Sticky Sidebar (Desktop) -->
+                <aside class="hidden md:flex flex-col w-56 border-r border-border bg-bg p-5 flex-shrink-0 h-screen sticky top-0 overflow-y-auto z-20">
+                    <div class="text-[10px] font-semibold tracking-[0.3em] uppercase text-txt-3 mb-8">STUDY QUEST</div>
+                    <nav class="flex-1 space-y-1 relative">
+                        <div id="nav-liquid-bg"></div>
+                        ${NAV.map(n => `<button class="nav-item ${S.page === n.id || (n.id === 'subjects' && S.page === 'subject') ? 'active' : ''} flex items-center gap-3 w-full px-3 py-2.5 text-sm font-medium text-txt-2 hover:text-txt rounded-md transition-colors" onclick="navigate('${n.id}')">
+                            <span class="flex-shrink-0">${n.icon}</span>${n.label}
+                        </button>`).join('')}
+                    </nav>
+                    <div class="mt-6 pt-4 border-t border-border">
+                        <div class="flex items-center gap-3 px-3">
+                            <div class="w-8 h-8 rounded-full bg-accent-dim flex items-center justify-center text-accent text-sm font-semibold">${(S.profile?.display_name || 'U')[0].toUpperCase()}</div>
+                            <div class="min-w-0">
+                                <div class="text-sm font-medium truncate text-txt">${escHtml(S.profile?.display_name || 'User')}</div>
+                                <div class="text-[11px] text-txt-3 tabular">Level ${String(level()).padStart(2,'0')}</div>
+                            </div>
+                        </div>
+                    </div>
+                </aside>
+
+                <!-- Main Content Area (Removed max-w-5xl to fill space) -->
+                <main class="flex-1 min-w-0 overflow-x-hidden">
+                    <!-- Mobile Header (Also Sticky) -->
+                    <div class="md:hidden flex items-center justify-between p-4 border-b border-border sticky top-0 bg-bg z-10">
+                        <button onclick="S.mobileNav=!S.mobileNav;renderContent()">${IC.menu}</button>
+                        <div class="text-[10px] font-semibold tracking-[0.3em] uppercase text-txt-3">STUDY QUEST</div>
+                        <div class="text-xs text-accent tabular">${fmtNum(Math.max(0, totalXP()))} XP</div>
+                    </div>
+                    <div id="app-content" class="p-4 md:p-8 w-full">${content}</div>
+                </main>
+
+            <!-- Mobile Bottom Nav -->
+            <div class="md:hidden bottom-nav flex items-center justify-around">
+                ${NAV.slice(0,5).map(n => `<button class="flex flex-col items-center gap-0.5 py-1 px-2 ${S.page === n.id ? 'text-accent' : 'text-txt-3'}" onclick="navigate('${n.id}')">
+                    <span>${n.icon}</span>
+                    <span class="text-[9px]">${n.label}</span>
+                </button>`).join('')}
+            </div>
+
+            <!-- Mobile Slide-out Nav -->
+            ${S.mobileNav ? `<div class="fixed inset-0 z-50 md:hidden" onclick="S.mobileNav=false;renderContent()">
+                <div class="absolute inset-0 bg-black/60"></div>
+                <div class="absolute left-0 top-0 bottom-0 w-64 bg-bg border-r border-border p-5 slide-up" onclick="event.stopPropagation()">
+                    <div class="text-[10px] font-semibold tracking-[0.3em] uppercase text-txt-3 mb-6">STUDY QUEST</div>
+                    <nav class="space-y-1">
+                        ${NAV.map(n => `<button class="nav-item ${S.page === n.id ? 'active' : ''} flex items-center gap-3 w-full px-3 py-2.5 text-sm font-medium text-txt-2 hover:text-txt rounded-md transition-colors" onclick="S.mobileNav=false;navigate('${n.id}')">
+                            <span>${n.icon}</span>${n.label}
+                        </button>`).join('')}
+                    </nav>
+                </div>
+            </div>` : ''}
+            `;
+        }
+
+        function render() {
+            const app = document.getElementById('app');
+            
+            // FLIP Step 1: Record old position of the indicator
+            const oldActiveItem = document.querySelector('aside .nav-item.active');
+            let oldY = 0, oldH = 0;
+            let isFirstLoad = true;
+            if (oldActiveItem) {
+                oldY = oldActiveItem.offsetTop;
+                oldH = oldActiveItem.offsetHeight;
+                isFirstLoad = false;
+            }
+
+            // Standard Render Logic
+            if (!localStorage.getItem('sb_url') || !localStorage.getItem('sb_key')) {
+                app.innerHTML = renderSetup();
+            } else if (!S.session) {
+                app.innerHTML = renderAuth();
+            } else if (S.onboardStep < 4 && S.subjects.length === 0 && S.tasks.length === 0 && S.habits.length === 0) {
+                app.innerHTML = renderOnboarding();
+            } else {
+                app.innerHTML = renderApp();
+            }
+
+            // FLIP Step 2: Sliding Indicator Animation
+            const newIndicator = document.getElementById('nav-liquid-bg');
+            const newActiveItem = document.querySelector('aside .nav-item.active');
+
+            if (newIndicator && newActiveItem) {
+                const newY = newActiveItem.offsetTop;
+                const newH = newActiveItem.offsetHeight;
+                const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                // Approximates framer-motion spring({ bounce: 0.2, duration: 0.4 })
+                const transitionStyle = reducedMotion ? 'all 0.1s linear' : 'transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), height 0.4s cubic-bezier(0.34, 1.56, 0.64, 1)';
+
+                newIndicator.style.opacity = '1';
+                newIndicator.style.height = `${newH}px`;
+
+                if (isFirstLoad || oldY === newY) {
+                    newIndicator.style.transition = 'none';
+                    newIndicator.style.transform = `translateY(${newY}px)`;
+                } else {
+                    newIndicator.style.transition = 'none';
+                    newIndicator.style.transform = `translateY(${oldY}px)`;
+                    newIndicator.style.height = `${oldH}px`;
+
+                    requestAnimationFrame(() => {
+                        requestAnimationFrame(() => {
+                            newIndicator.style.transition = transitionStyle;
+                            newIndicator.style.transform = `translateY(${newY}px)`;
+                            newIndicator.style.height = `${newH}px`;
+                        });
+                    });
+                }
+            }
+            requestAnimationFrame(() => positionThemeTabIndicator(true));
+        }
+
+        function renderContent() {
+            const main = document.querySelector('main');
+            if (!main || !S.session) return render();
+            const page = S.page === 'subject' ? 'subjectDetail' : S.page;
+            const pages = {
+                dashboard: renderDashboard, subjects: renderSubjects, subjectDetail: renderSubjectDetail, tasks: renderTasks, habits: renderHabits, resources: renderResources, rewards: renderRewards, progress: renderProgress, settings: renderSettings
+            };
+            // Look for the content container by ID instead of class
+            const contentEl = document.getElementById('app-content');
+            if (contentEl) {
+                contentEl.innerHTML = S.loading ? loadingSkeleton(4) : (pages[page] || renderDashboard)();
+            }
+            requestAnimationFrame(() => positionThemeTabIndicator(true));
+        }
+
+        // ==========================================================
+        // EVENT HANDLERS
+        // ==========================================================
+        window.setTheme = function(name) {
+            if (name === 'custom') return;
+            S.theme = name;
+            localStorage.setItem('sq_theme', name);
+            applyTheme(THEMES[name]);
+            // Only re-render the theme list, not the whole page
+            const listEl = document.getElementById('theme-list-container');
+            if (listEl) listEl.innerHTML = renderThemeList();
+        };
+
+        window.toggleFavoriteTheme = function(name) {
+            const index = S.favoriteThemes.indexOf(name);
+            if (index > -1) {
+                S.favoriteThemes.splice(index, 1);
+            } else {
+                S.favoriteThemes.push(name);
+            }
+            localStorage.setItem('sq_fav_themes', JSON.stringify(S.favoriteThemes));
+            // Only re-render the theme list, not the whole page
+            const listEl = document.getElementById('theme-list-container');
+            if (listEl) listEl.innerHTML = renderThemeList();
+        };
+
+        window.loadCustomPreset = function() {
+            if (!S.customTheme) {
+                const saved = localStorage.getItem('sq_custom_theme');
+                S.customTheme = saved ? JSON.parse(saved) : JSON.parse(JSON.stringify(THEMES['alduin']));
+            }
+            S.theme = 'custom';
+            localStorage.setItem('sq_theme', 'custom');
+            applyTheme(S.customTheme);
+            // Only re-render the theme list, not the whole page
+            const listEl = document.getElementById('theme-list-container');
+            if (listEl) listEl.innerHTML = renderThemeList();
+        };
+
+        window.setCustomTheme = function(key, value) {
+            // Ensure S.customTheme is a safe deep copy, never a reference to a preset
+            if (!S.customTheme) {
+                const baseTheme = S.theme && S.theme !== 'custom' ? THEMES[S.theme] : THEMES['alduin'];
+                S.customTheme = JSON.parse(JSON.stringify(baseTheme));
+            }
+            S.theme = 'custom';
+            S.customTheme[key] = value;
+            
+            // Safely derive sub-colors
+            if (key === 'surface') S.customTheme['surface-2'] = value;
+            if (key === 'border') S.customTheme['border-2'] = value;
+            
+            localStorage.setItem('sq_theme', 'custom');
+            localStorage.setItem('sq_custom_theme', JSON.stringify(S.customTheme));
+            applyTheme(S.customTheme);
+        };
+
+        window.disconnectSupabase = function() {
+            localStorage.removeItem('sb_url');
+            localStorage.removeItem('sb_key');
+            S.supabase = null; S.session = null; S.user = null;
+            render();
+        };
+
+        window.showSchemaModal = showSchemaModal;
+
+        window.handleAuth = async function() {
+            S.authError = '';
+            const email = document.getElementById('auth-email')?.value.trim();
+            const pass = document.getElementById('auth-pass')?.value;
+            const name = document.getElementById('auth-name')?.value.trim();
+            if (!email) { S.authError = 'Email required.'; render(); return; }
+            try {
+                if (S.authMode === 'signup') {
+                    await db.signUp(email, pass, name || email.split('@')[0]);
+                    toast('Account created! Check email to verify.', 'info');
+                    S.authMode = 'login';
+                    render();
+                    return;
+                }
+                const data = await db.signIn(email, pass);
+                S.user = data.user;
+                S.session = data.session;
+                await loadAllData();
+                if (S.subjects.length || S.tasks.length || S.habits.length) S.onboardStep = 4;
+                render();
+            } catch(e) {
+                S.authError = e.message || 'Authentication failed.';
+                render();
+            }
+        };
+
+        window.handleSignOut = async function() {
+            await db.signOut();
+            S.user = null; S.session = null; S.profile = null;
+            S.subjects = []; S.tasks = []; S.habits = []; S.habitCompletions = [];
+            S.resources = []; S.rewards = []; S.redemptions = []; S.xpTransactions = [];
+            S.onboardStep = 0;
+            render();
+        };
+
+        window.addOnboardSubject = async function() {
+            const name = document.getElementById('ob-subj-name')?.value.trim();
+            const code = document.getElementById('ob-subj-code')?.value.trim().toUpperCase();
+            if (!name) return;
+            try {
+                const s = await db.insert('subjects', { user_id: S.user.id, name, code: code || name.slice(0,4).toUpperCase() });
+                S.subjects.push(s);
+                document.getElementById('ob-subj-name').value = '';
+                document.getElementById('ob-subj-code').value = '';
+                render();
+            } catch(e) { toast('Failed to add subject', 'err'); }
+        };
+
+        window.addOnboardTask = async function() {
+            const title = document.getElementById('ob-task-title')?.value.trim();
+            if (!title) return;
+            try {
+                const t = await db.insert('tasks', { user_id: S.user.id, title, subject_id: null, status: 'TODO', priority: 'MEDIUM', xp_reward: 25 });
+                S.tasks.push(t);
+                document.getElementById('ob-task-title').value = '';
+                render();
+            } catch(e) { toast('Failed to add task', 'err'); }
+        };
+
+        window.addOnboardHabit = async function() {
+            const name = document.getElementById('ob-habit-name')?.value.trim();
+            if (!name) return;
+            try {
+                const h = await db.insert('habits', { user_id: S.user.id, name, xp_reward: 15, active: true, frequency: 'daily' });
+                S.habits.push(h);
+                document.getElementById('ob-habit-name').value = '';
+                render();
+            } catch(e) { toast('Failed to add habit', 'err'); }
+        };
+
+        window.addOnboardReward = async function() {
+            const name = document.getElementById('ob-reward-name')?.value.trim();
+            const cost = parseInt(document.getElementById('ob-reward-cost')?.value) || 500;
+            if (!name) return;
+            try {
+                const r = await db.insert('rewards', { user_id: S.user.id, name, xp_cost: cost, active: true });
+                S.rewards.push(r);
+                document.getElementById('ob-reward-name').value = '';
+                document.getElementById('ob-reward-cost').value = '';
+                render();
+            } catch(e) { toast('Failed to add reward', 'err'); }
+        };
+
+        window.skipOnboard = function() { S.onboardStep = 4; render(); };
+        window.nextOnboard = function() { S.onboardStep++; render(); };
+
+        window.addSubject = function() {
+            showModal('Add Subject', `<div class="space-y-3">
+                <div><label>Name</label><input id="modal-name" placeholder="Physics"></div>
+                <div><label>Code</label><input id="modal-code" placeholder="PHYS"></div>
+                <button class="btn btn-accent w-full" onclick="saveSubject()">Save</button>
+            </div>`);
+        };
+        window.saveSubject = async function() {
+            const name = document.getElementById('modal-name').value.trim();
+            const code = document.getElementById('modal-code').value.trim();
+            if (!name) return;
+            try {
+                const s = await db.insert('subjects', { user_id: S.user.id, name, code });
+                S.subjects.push(s);
+                closeModal(); render();
+            } catch(e) { toast('Failed to save subject', 'err'); }
+        };
+
+        window.addTask = function(subjId) {
+            showModal('Add Task', `<div class="space-y-3">
+                <div><label>Title</label><input id="modal-title" placeholder="Read Chapter 3"></div>
+                <div><label>Subject</label><select id="modal-subj"><option value="">None</option>${S.subjects.map(s => `<option value="${s.id}">${escHtml(s.name)}</option>`).join('')}</select></div>
+                <div><label>Due Date</label><input id="modal-due" type="date"></div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div><label>Priority</label><select id="modal-prio">${PRIORITIES.map(p => `<option value="${p}">${p}</option>`).join('')}</select></div>
+                    <div><label>XP</label><input id="modal-xp" type="number" value="25"></div>
+                </div>
+                <button class="btn btn-accent w-full" onclick="saveTask('${subjId || ''}')">Save</button>
+            </div>`);
+        };
+        window.saveTask = async function(subjId) {
+            const title = document.getElementById('modal-title').value.trim();
+            if (!title) return;
+            try {
+                const t = await db.insert('tasks', {
+                    user_id: S.user.id, title,
+                    subject_id: document.getElementById('modal-subj').value || subjId || null,
+                    status: 'TODO',
+                    priority: document.getElementById('modal-prio').value,
+                    due_date: document.getElementById('modal-due').value || null,
+                    xp_reward: parseInt(document.getElementById('modal-xp').value) || 25
+                });
+                S.tasks.push(t);
+                closeModal(); render();
+            } catch(e) { toast('Failed to save task', 'err'); }
+        };
+        window.toggleTask = async function(id) {
+            const t = S.tasks.find(x => x.id === id);
+            if (!t) return;
+
+            const wasDone = t.status === 'DONE';
+            const newStatus = wasDone ? 'TODO' : 'DONE';
+            const oldLevel = level(); // capture BEFORE the XP change
+
+            try {
+                const updated = await db.update('tasks', id, {
+                    status: newStatus,
+                    completed_at: newStatus === 'DONE' ? new Date().toISOString() : null
+                });
+
+                const idx = S.tasks.findIndex(x => x.id === id);
+                S.tasks[idx] = updated;
+
+                if (!wasDone && newStatus === 'DONE') {
+                    const xp = await db.insert('xp_transactions', {
+                        user_id: S.user.id, amount: t.xp_reward, source_type: 'task', source_id: id, description: `Completed: ${t.title}`
+                    });
+                    S.xpTransactions.push(xp);
+                    if (level() > oldLevel) { playLevelUpDing(); toast(`Level Up! You reached Level ${level()}`, 'ok'); }
+                } else if (wasDone && newStatus === 'TODO') {
+                    const xpToRevoke = await db.insert('xp_transactions', {
+                        user_id: S.user.id, amount: -t.xp_reward, source_type: 'task', source_id: id, description: `Uncompleted: ${t.title}`
+                    });
+                    S.xpTransactions.push(xpToRevoke);
+                }
+
+                render();
+            } catch(e) {
+                toast('Failed to update task', 'err');
+            }
+        };
+        window.deleteTask = async function(id) {
+            try { await db.remove('tasks', id); S.tasks = S.tasks.filter(t => t.id !== id); render(); } catch(e) { toast('Failed to delete task', 'err'); }
+        };
+
+        window.addHabit = function() {
+            showModal('Add Habit', `<div class="space-y-3">
+                <div><label>Name</label><input id="modal-name" placeholder="Daily Revision"></div>
+                <div><label>XP</label><input id="modal-xp" type="number" value="15"></div>
+                <button class="btn btn-accent w-full" onclick="saveHabit()">Save</button>
+            </div>`);
+        };
+        
+        window.saveHabit = async function() {
+            const name = document.getElementById('modal-name').value.trim();
+            if (!name) return;
+            try {
+                const h = await db.insert('habits', { user_id: S.user.id, name, xp_reward: parseInt(document.getElementById('modal-xp').value) || 15, active: true });
+                S.habits.push(h);
+                closeModal(); render();
+            } catch(e) { toast('Failed to save habit', 'err'); }
+        };
+
+        window.toggleHabit = async function(id) {
+            const h = S.habits.find(x => x.id === id);
+            if (!h) return;
+            if (habitCompletedToday(id)) return;
+            const oldLevel = level(); // capture BEFORE the XP change
+            try {
+                const c = await db.completeHabit(id, todayStr(), h.xp_reward);
+                S.habitCompletions.push(c);
+                const xp = await db.insert('xp_transactions', { user_id: S.user.id, amount: h.xp_reward, source_type: 'habit', source_id: id, description: `Habit: ${h.name}` });
+                S.xpTransactions.push(xp);
+                if (level() > oldLevel) { playLevelUpDing(); toast(`Level Up! You reached Level ${level()}`, 'ok'); }
+                render();
+            } catch(e) { toast('Failed to toggle habit', 'err'); }
+        };
+
+        window.deleteHabit = async function(id) {
+            try { await db.remove('habits', id); S.habits = S.habits.filter(h => h.id !== id); render(); } catch(e) { toast('Failed to delete habit', 'err'); }
+        };
+
+        window.addResource = function() {
+            showModal('Add Resource', `<div class="space-y-3">
+                <div><label>Title</label><input id="modal-title" placeholder="Note 1"></div>
+                <div><label>Subject</label><select id="modal-subj"><option value="">None</option>${S.subjects.map(s => `<option value="${s.id}">${escHtml(s.name)}</option>`).join('')}</select></div>
+                <div><label>Type</label><select id="modal-type">${RESOURCE_TYPES.map(t => `<option value="${t}">${t}</option>`).join('')}</select></div>
+                <div><label>URL</label><input id="modal-url" placeholder="https://..."></div>
+                <div><label>Description</label><textarea id="modal-desc"></textarea></div>
+                <button class="btn btn-accent w-full" onclick="saveResource()">Save</button>
+            </div>`);
+        };
+        window.saveResource = async function() {
+            const title = document.getElementById('modal-title').value.trim();
+            if (!title) return;
+            try {
+                const r = await db.insert('resources', {
+                    user_id: S.user.id, title,
+                    subject_id: document.getElementById('modal-subj').value || null,
+                    type: document.getElementById('modal-type').value,
+                    url: document.getElementById('modal-url').value || null,
+                    description: document.getElementById('modal-desc').value || null
+                });
+                S.resources.push(r);
+                closeModal(); render();
+            } catch(e) { toast('Failed to save resource', 'err'); }
+        };
+
+        window.handleResourceSearch = function(value) {
+            S.resourceSearch = value;
+            const listContainer = document.getElementById('resource-list-container');
+            if (listContainer) listContainer.innerHTML = renderResourceList();
+        };
+
+        window.toggleResourceSelection = function(id) {
+            const index = S.selectedResources.indexOf(id);
+            if (index > -1) {
+                S.selectedResources.splice(index, 1);
+            } else {
+                S.selectedResources.push(id);
+            }
+            
+            const bulkContainer = document.getElementById('bulk-delete-container');
+            const countSpan = document.getElementById('selected-count');
+            if (bulkContainer) {
+                if (S.selectedResources.length > 0) {
+                    bulkContainer.classList.remove('hidden');
+                    if (countSpan) countSpan.textContent = S.selectedResources.length;
+                } else {
+                    bulkContainer.classList.add('hidden');
+                }
+            }
+            const listContainer = document.getElementById('resource-list-container');
+            if (listContainer) listContainer.innerHTML = renderResourceList();
+        };
+
+        window.openResource = function(id) {
+            const r = S.resources.find(x => x.id === id);
+            if (!r || !r.url) { toast('File not found', 'err'); return; }
+            const url = r.url;
+            
+            if (url.startsWith('data:')) {
+                try {
+                    const arr = url.split(',');
+                    const mime = arr[0].match(/:(.*?);/)[1];
+                    const bstr = atob(arr[1]);
+                    let n = bstr.length;
+                    const u8arr = new Uint8Array(n);
+                    while(n--){
+                        u8arr[n] = bstr.charCodeAt(n);
+                    }
+                    const blob = new Blob([u8arr], {type: mime});
+                    const blobUrl = URL.createObjectURL(blob);
+                    window.open(blobUrl, '_blank');
+                } catch (e) {
+                    console.error('Error opening blob', e);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = r.title || 'download';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                }
+            } else {
+                window.open(url, '_blank');
+            }
+        };
+
+        window.deleteSelectedResources = async function() {
+            if (S.selectedResources.length === 0) return;
+            try {
+                for (let i = 0; i < S.selectedResources.length; i++) {
+                    await db.remove('resources', S.selectedResources[i]);
+                }
+                S.resources = S.resources.filter(r => !S.selectedResources.includes(r.id));
+                S.selectedResources = []; 
+                render();
+                toast('Selected resources deleted successfully!', 'ok');
+            } catch(e) {
+                console.error('Bulk delete error:', e);
+                toast('Failed to delete selected resources', 'err');
+            }
+        };
+
+        window.handleFileDrop = function(event) {
+            event.preventDefault();
+            const dropZone = document.getElementById('drop-zone');
+            dropZone.classList.remove('border-accent', 'bg-accent-dim');
+            const files = event.dataTransfer.files;
+            if (files.length > 0) {
+                window._pendingFiles = Array.from(files);
+                showUploadConfirmModal(files);
+            }
+        };
+
+        window.handleFileInput = function(event) {
+            const files = event.target.files;
+            if (files.length > 0) {
+                window._pendingFiles = Array.from(files);
+                showUploadConfirmModal(files);
+            }
+        };
+
+        window.showUploadConfirmModal = function(fileList) {
+            const files = Array.from(fileList);
+            let fileRows = files.map((file, index) => {
+                let type = 'NOTE';
+                const ext = file.name.split('.').pop().toLowerCase();
+                if (ext === 'pdf') type = 'PDF';
+                else if (['mp4', 'webm', 'mov'].includes(ext)) type = 'VIDEO';
+                else if (['zip', 'rar', '7z'].includes(ext)) type = 'REFERENCE';
+
+                return `
+                    <div class="bg-surface-2 border border-border-2 rounded-md p-3 space-y-2">
+                        <div class="text-sm font-medium truncate">${escHtml(file.name)}</div>
+                        <div class="text-[10px] text-txt-3 uppercase">${type} · ${(file.size / 1024).toFixed(1)} KB</div>
+                        <div class="grid grid-cols-1 gap-2">
+                            <div>
+                                <label>Subject</label>
+                                <select id="upload-subj-${index}" class="w-full">
+                                    <option value="">None</option>
+                                    ${S.subjects.map(s => `<option value="${s.id}">${escHtml(s.name)}</option>`).join('')}
+                                </select>
+                            </div>
+                            <div>
+                                <label>Description</label>
+                                <textarea id="upload-desc-${index}" rows="2" placeholder="Add a quick description..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            showModal('Confirm Uploads', `
+                <div id="upload-form-area">
+                    <div class="space-y-3 max-h-[50vh] overflow-y-auto pr-1">
+                        ${fileRows}
+                    </div>
+                    <div class="mt-4 flex gap-2">
+                        <button class="btn btn-ghost flex-1" onclick="closeModal()">Cancel</button>
+                        <button class="btn btn-accent flex-1" onclick="processUploads(${files.length})">Upload ${files.length} File${files.length > 1 ? 's' : ''}</button>
+                    </div>
+                </div>
+                <div id="upload-loading-area" class="hidden flex-col-col items-center justify-center py-12 text-center">
+                    <svg class="animate-spin h-10 w-10 text-accent mb-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    <div class="text-sm font-medium text-txt-2">Uploading files...</div>
+                    <div class="text-xs text-txt-3 mt-2 max-w-[280px]">You can safely close this window. Your files will appear in the list shortly!</div>
+                    <button class="btn btn-ghost btn-sm mt-6" onclick="closeModal()">Close Window</button>
+                </div>
+            `, true);
+        };
+
+        window.processUploads = async function(fileCount) {
+            const actualFiles = window._pendingFiles || [];
+            if (actualFiles.length === 0) {
+                toast('No files found to upload.', 'err');
+                closeModal();
+                return;
+            }
+
+            const formArea = document.getElementById('upload-form-area');
+            const loadingArea = document.getElementById('upload-loading-area');
+            if (formArea) formArea.classList.add('hidden');
+            if (loadingArea) {
+                loadingArea.classList.remove('hidden');
+                loadingArea.classList.add('flex', 'flex-col', 'items-center', 'justify-center');
+            }
+
+            let successCount = 0;
+            const uploadedResources = []; 
+            
+            for (let i = 0; i < actualFiles.length; i++) {
+                const file = actualFiles[i];
+                const subj = document.getElementById(`upload-subj-${i}`)?.value || null;
+                const desc = document.getElementById(`upload-desc-${i}`)?.value || '';
+                
+                try {
+                    const reader = new FileReader();
+                    await new Promise((resolve, reject) => {
+                        reader.onload = async function() {
+                            try {
+                                let type = 'NOTE';
+                                const ext = file.name.split('.').pop().toLowerCase();
+                                if (ext === 'pdf') type = 'PDF';
+                                else if (['mp4', 'webm', 'mov'].includes(ext)) type = 'VIDEO';
+                                else if (['zip', 'rar', '7z'].includes(ext)) type = 'REFERENCE';
+
+                                const r = await db.insert('resources', {
+                                    user_id: S.user.id,
+                                    title: file.name,
+                                    type: type,
+                                    description: desc || `Uploaded file: ${file.name}`,
+                                    url: reader.result,
+                                    subject_id: subj
+                                });
+                                uploadedResources.push(r); 
+                                successCount++;
+                                resolve();
+                            } catch(e) {
+                                console.error('Upload error:', e);
+                                reject(e);
+                            }
+                        };
+                        reader.onerror = reject;
+                        reader.readAsDataURL(file);
+                    });
+                } catch(e) {
+                    console.error('Failed to upload', file.name);
+                }
+            }
+
+            window._pendingFiles = []; 
+            const fileInput = document.getElementById('file-input');
+            if (fileInput) fileInput.value = '';
+            
+            S.resources.push(...uploadedResources);
+            render();
+            toast(`${successCount} file${successCount > 1 ? 's' : ''} uploaded successfully!`, 'ok');
+        }
+
+        window.deleteResource = async function(id) {
+            try { await db.remove('resources', id); S.resources = S.resources.filter(r => r.id !== id); render(); } catch(e) { toast('Failed to delete resource', 'err'); }
+        };
+
+        window.addReward = function() {
+            showModal('Add Reward', `<div class="space-y-3">
+                <div><label>Name</label><input id="modal-name" placeholder="Movie Night"></div>
+                <div><label>XP Cost</label><input id="modal-cost" type="number" value="500"></div>
+                <div><label>Description</label><textarea id="modal-desc"></textarea></div>
+                <button class="btn btn-accent w-full" onclick="saveReward()">Save</button>
+            </div>`);
+        };
+        window.saveReward = async function() {
+            const name = document.getElementById('modal-name').value.trim();
+            if (!name) return;
+            try {
+                const r = await db.insert('rewards', { user_id: S.user.id, name, xp_cost: parseInt(document.getElementById('modal-cost').value) || 500, description: document.getElementById('modal-desc').value || null, active: true });
+                S.rewards.push(r);
+                closeModal(); render();
+            } catch(e) { toast('Failed to save reward', 'err'); }
+        };
+        window.redeemReward = async function(id) {
+            const r = S.rewards.find(x => x.id === id);
+            if (!r) return;
+            if (totalXP() < r.xp_cost) return;
+            try {
+                const rd = await db.redeemReward(id, r.xp_cost);
+                S.redemptions.push(rd);
+                await db.insert('xp_transactions', { user_id: S.user.id, amount: -r.xp_cost, source_type: 'reward', source_id: id, description: `Redeemed: ${r.name}` });
+                await loadAllData();
+                render();
+                toast('Reward redeemed!', 'ok');
+            } catch(e) { toast('Failed to redeem', 'err'); }
+        };
+        window.deleteReward = async function(id) {
+            try { await db.remove('rewards', id); S.rewards = S.rewards.filter(r => r.id !== id); render(); } catch(e) { toast('Failed to delete reward', 'err'); }
+        };
+        window.saveSettings = async function() {
+            const name = document.getElementById('set-name').value.trim();
+            if (!name) { toast('Display name cannot be empty', 'err'); return; }
+            try {
+                const p = await db.updateProfile(name);
+                S.profile = p;
+                render();
+                toast('Settings saved', 'ok');
+            } catch(e) { 
+                console.error('Save settings error:', e);
+                toast('Failed to save settings', 'err'); 
+            }
+        };
+
+        window.editTask = function(id) { toast('Edit functionality coming soon', 'info'); };
+        window.editHabit = function(id) { toast('Edit functionality coming soon', 'info'); };
+        window.editResource = function(id) { toast('Edit functionality coming soon', 'info'); };
+        window.editReward = function(id) { toast('Edit functionality coming soon', 'info'); };
+        window.closeModal = closeModal;
+
+        let scrollObserver;
+        function initScrollObserver() {
+            scrollObserver = new IntersectionObserver((entries) => {
+                entries.forEach((entry, index) => {
+                    if (entry.isIntersecting) {
+                        setTimeout(() => {
+                            entry.target.classList.add('is-visible');
+                        }, index * 40);
+                        scrollObserver.unobserve(entry.target);
+                    }
+                });
+            }, { threshold: 0.1, sync: true });
+            document.querySelectorAll('.scroll-anim').forEach(el => scrollObserver.observe(el));
+        }
+
+        // ==========================================================
+        // INITIALIZATION
+        // ==========================================================
+        async function init() {
+            loadTheme(); // Load theme before rendering
+            if (localStorage.getItem('sb_url') && localStorage.getItem('sb_key')) {
+                try {
+                    initSupabase(localStorage.getItem('sb_url'), localStorage.getItem('sb_key'));
+                    const session = await db.getSession();
+                    if (session) {
+                        S.user = session.user;
+                        S.session = session;
+                        await loadAllData();
+                        if (S.subjects.length || S.tasks.length || S.habits.length) {
+                            S.onboardStep = 4;
+                        }
+                    }
+                } catch (e) {
+                    console.error('Initialization error:', e);
+                }
+            }
+            S.favoriteThemes = JSON.parse(localStorage.getItem('sq_fav_themes') || '[]');
+            window.addEventListener('hashchange', () => { getCurrentPage(); render(); });
+            
+            // Add this to keep the liquid indicator aligned on screen resize
+            window.addEventListener('resize', () => {
+                const indicator = document.getElementById('nav-liquid-bg');
+                const activeItem = document.querySelector('aside .nav-item.active');
+                if (indicator && activeItem) {
+                    const newY = activeItem.offsetTop + (activeItem.offsetHeight - 24) / 2;
+                    indicator.style.transition = 'none';
+                    indicator.style.transform = `translateY(${newY}px)`;
+                }
+            });
+            getCurrentPage();
+            render();
+            setTimeout(initScrollObserver, 100);
+
+            // Re-sync nav indicator after Tailwind's JIT compile + fonts have settled
+            const resyncIndicator = () => {
+                const indicator = document.getElementById('nav-liquid-bg');
+                const activeItem = document.querySelector('aside .nav-item.active');
+                if (indicator && activeItem) {
+                    indicator.style.transition = 'none';
+                    indicator.style.height = `${activeItem.offsetHeight}px`;
+                    indicator.style.transform = `translateY(${activeItem.offsetTop}px)`;
+                }
+            };
+            if (document.fonts) document.fonts.ready.then(resyncIndicator);
+            window.addEventListener('load', resyncIndicator);
+            setTimeout(resyncIndicator, 150); // fallback in case Tailwind CDN is slow
+        }
+        init();
+    </script>
+</body>
+</html>
