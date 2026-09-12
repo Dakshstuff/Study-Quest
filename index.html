@@ -1372,7 +1372,6 @@
                     <div class="bg-surface border border-border rounded-lg p-5 space-y-3">
                         <div class="text-sm font-semibold text-txt-2">Danger Zone</div>
                         <button class="btn btn-danger btn-sm" onclick="confirmResetProgress()">Reset Progress to Level 1</button>
-                        <button class="btn btn-danger btn-sm" onclick="disconnectSupabase()">Disconnect Supabase</button>
                     </div>
                 </div>
             </div>`;
@@ -2163,26 +2162,37 @@
         }
 
         // ==========================================================
+        // SUPABASE CONFIG - HARDCODED CREDENTIALS
+        // ==========================================================
+        const SUPABASE_URL = 'https://afminkrdvmufcigizypx.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_MJtZncw5gNIT6odgwH46Wg_DycxNWiG';
+
+        // ==========================================================
         // INITIALIZATION
         // ==========================================================
         async function init() {
             loadTheme(); // Load theme before rendering
-            if (localStorage.getItem('sb_url') && localStorage.getItem('sb_key')) {
-                try {
-                    initSupabase(localStorage.getItem('sb_url'), localStorage.getItem('sb_key'));
-                    const session = await db.getSession();
-                    if (session) {
-                        S.user = session.user;
-                        S.session = session;
-                        await loadAllData();
-                        if (S.subjects.length || S.tasks.length || S.habits.length) {
-                            S.onboardStep = 4;
-                        }
+            
+            // Pre-populate localStorage so the setup screen never shows
+            localStorage.setItem('sb_url', SUPABASE_URL);
+            localStorage.setItem('sb_key', SUPABASE_ANON_KEY);
+            
+            try {
+                initSupabase(SUPABASE_URL, SUPABASE_ANON_KEY);
+                const session = await db.getSession();
+                if (session) {
+                    S.user = session.user;
+                    S.session = session;
+                    await loadAllData();
+                    if (S.subjects.length || S.tasks.length || S.habits.length) {
+                        S.onboardStep = 4;
                     }
-                } catch (e) {
-                    console.error('Initialization error:', e);
                 }
+            } catch (e) {
+                console.error('Initialization error:', e);
+                toast('Failed to connect to Supabase: ' + e.message, 'err');
             }
+            
             S.favoriteThemes = JSON.parse(localStorage.getItem('sq_fav_themes') || '[]');
             window.addEventListener('hashchange', () => { getCurrentPage(); render(); });
             
@@ -2212,7 +2222,7 @@
             };
             if (document.fonts) document.fonts.ready.then(resyncIndicator);
             window.addEventListener('load', resyncIndicator);
-            setTimeout(resyncIndicator, 150); // fallback in case Tailwind CDN is slow
+            setTimeout(resyncIndicator, 150);
         }
         init();
     </script>
