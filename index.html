@@ -1645,15 +1645,33 @@
             const email = document.getElementById('auth-email')?.value.trim();
             const pass = document.getElementById('auth-pass')?.value;
             const name = document.getElementById('auth-name')?.value.trim();
+            
             if (!email) { S.authError = 'Email required.'; render(); return; }
+            if (!pass) { S.authError = 'Password required.'; render(); return; }
+            
             try {
                 if (S.authMode === 'signup') {
-                    await db.signUp(email, pass, name || email.split('@')[0]);
-                    toast('Account created! Check email to verify.', 'info');
-                    S.authMode = 'login';
-                    render();
-                    return;
+                    // Sign up the user
+                    const data = await db.signUp(email, pass, name || email.split('@')[0]);
+                    
+                    // Check if email confirmation is required
+                    if (data?.user && !data?.session) {
+                        toast('Account created! Check your email to verify.', 'info');
+                        S.authMode = 'login';
+                        S.authError = 'Check your email for the verification link.';
+                        render();
+                        return;
+                    } else if (data?.session) {
+                        // If email confirmation is disabled, proceed directly
+                        S.user = data.user;
+                        S.session = data.session;
+                        await loadAllData();
+                        render();
+                        return;
+                    }
                 }
+                
+                // Normal Login Flow
                 const data = await db.signIn(email, pass);
                 S.user = data.user;
                 S.session = data.session;
@@ -1661,6 +1679,7 @@
                 if (S.subjects.length || S.tasks.length || S.habits.length) S.onboardStep = 4;
                 render();
             } catch(e) {
+                console.error("Auth Error:", e);
                 S.authError = e.message || 'Authentication failed.';
                 render();
             }
@@ -2165,7 +2184,7 @@
         // SUPABASE CONFIG - HARDCODED CREDENTIALS
         // ==========================================================
         const SUPABASE_URL = 'https://afminkrdvmufcigizypx.supabase.co';
-        const SUPABASE_ANON_KEY = 'sb_publishable_MJtZncw5gNIT6odgwH46Wg_DycxNWiG';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR5aG5qbnd1eW9obmNramNueXRxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkxNjEwOTQsImV4cCI6MjEwNDczNzA5NH0.XBGK0Le0qyeZa8PrCfnPhY7gL5N-VBca4a7aWb7R72Q';
 
         // ==========================================================
         // INITIALIZATION
