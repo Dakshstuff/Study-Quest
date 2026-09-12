@@ -212,6 +212,22 @@
         .scroll-anim { opacity: 0; transform: translateY(20px); transition: opacity 0.5s ease-out, transform 0.5s ease-out; }
         .scroll-anim.is-visible { opacity: 1; transform: translateY(0); }
 
+        .overflow-y-auto::-webkit-scrollbar {
+            width: 4px;
+        }
+        .overflow-y-auto::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .overflow-y-auto::-webkit-scrollbar-thumb {
+            background: var(--c-border);
+            border-radius: 2px;
+        }
+        .dashboard-row {
+            align-items: stretch;
+        }
+        .dashboard-box {
+            height: 440px;
+        }
         /* Custom Color Input Styling */
         input[type="color"] { padding: 0; height: 38px; cursor: pointer; }
     </style>
@@ -882,11 +898,11 @@
                         <div class="bar-fill h-full bg-accent rounded-full" style="width:${(xpInLevel()/xpNeededForCurrentLevel())*100}%"></div>
                     </div>
                 </div>
-                <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 w-full">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 w-full dashboard-row">
                     <!-- Today Section -->
                     <div class="lg:col-span-2">
                         ${sectionTitle('TODAY')}
-                        <div class="bg-surface border border-border rounded-lg p-4 h-full">
+                        <div class="bg-surface border border-border rounded-lg p-4 overflow-y-auto dashboard-box">
                             ${overdueTasks.length ? `<div class="mb-3"><div class="text-[10px] font-semibold text-danger uppercase tracking-wider mb-2">Overdue</div>${overdueTasks.map(t => taskItem(t, true)).join('')}</div>` : ''}
                             ${todayTasks.length ? `<div class="mb-3"><div class="text-[10px] font-semibold text-warn uppercase tracking-wider mb-2">Due Today</div>${todayTasks.map(t => taskItem(t, true)).join('')}</div>` : ''}
                             ${unscheduledTasks.length ? `<div class="mb-3"><div class="text-[10px] font-semibold text-txt-3 uppercase tracking-wider mb-2">Unscheduled</div>${unscheduledTasks.map(t => taskItem(t, true)).join('')}</div>` : ''}
@@ -898,7 +914,7 @@
                     <!-- Overall Progress -->
                     <div>
                         ${sectionTitle('OVERALL PROGRESS')}
-                        <div class="bg-surface border border-border rounded-lg p-5 flex flex-col items-center h-full justify-center">
+                        <div class="bg-surface border border-border rounded-lg p-5 flex flex-col items-center justify-center dashboard-box">
                             ${progressRing(pct, 96, 6)}
                             <div class="text-xs text-txt-2 mt-2 tabular">${doneTasks} / ${totalTasks} tasks completed</div>
                         </div>
@@ -1647,14 +1663,27 @@
             const name = document.getElementById('auth-name')?.value.trim();
             
             if (!email) { S.authError = 'Email required.'; render(); return; }
-            if (!pass) { S.authError = 'Password required.'; render(); return; }
             
             try {
+                // --- NEW: Handle Reset Password ---
+                if (S.authMode === 'reset') {
+                    if (!pass) { S.authError = 'Password required.'; render(); return; }
+                    const { data, error } = await S.supabase.auth.resetPasswordForEmail(email, {
+                        redirectTo: window.location.href // Sends them back to your app
+                    });
+                    if (error) throw error;
+                    toast('Password reset link sent! Check your email.', 'info');
+                    S.authMode = 'login';
+                    S.authError = 'Check your email for the reset link.';
+                    render();
+                    return;
+                }
+
+                // --- Handle Signup ---
                 if (S.authMode === 'signup') {
-                    // Sign up the user
+                    if (!pass) { S.authError = 'Password required.'; render(); return; }
                     const data = await db.signUp(email, pass, name || email.split('@')[0]);
                     
-                    // Check if email confirmation is required
                     if (data?.user && !data?.session) {
                         toast('Account created! Check your email to verify.', 'info');
                         S.authMode = 'login';
@@ -1662,7 +1691,6 @@
                         render();
                         return;
                     } else if (data?.session) {
-                        // If email confirmation is disabled, proceed directly
                         S.user = data.user;
                         S.session = data.session;
                         await loadAllData();
@@ -1671,7 +1699,8 @@
                     }
                 }
                 
-                // Normal Login Flow
+                // --- Handle Login ---
+                if (!pass) { S.authError = 'Password required.'; render(); return; }
                 const data = await db.signIn(email, pass);
                 S.user = data.user;
                 S.session = data.session;
