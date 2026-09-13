@@ -951,7 +951,7 @@
             return `<div class="space-y-3">
                 <div class="text-xs text-txt-3 mb-2">Add your subjects to organize your studies.</div>
                 <div><label>Name</label><input id="ob-subj-name" placeholder="Physics"></div>
-                <div><label>Code</label><input id="ob-subj-code" placeholder="PHYS"></div>
+                <div><label>Abbreviation</label><input id="ob-subj-code" placeholder="PHY"></div>
                 <button class="btn btn-ghost btn-sm w-full" onclick="addOnboardSubject()">Add Subject</button>
                 ${S.subjects.length ? `<div class="mt-3 space-y-1">${S.subjects.map(s => `<div class="text-xs text-txt-2">${escHtml(s.name)} (${escHtml(s.code || '')})</div>`).join('')}</div>` : ''}
             </div>`;
