@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Study Quest</title>
     
-    <link rel="icon" href="Assets/SQ_Icon.png" type="image/png">
+    <script src="Assets/icon.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@300;400;500;600;700&family=Playfair+Display:wght@400;500;600&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -158,6 +158,8 @@
         @keyframes mobileOverlayEnter { from { opacity: 0; } to { opacity: 1; } }
         /* Checkbox styling for modals */
         .modal-checkbox { width: 16px; height: 16px; accent-color: var(--c-accent); cursor: pointer; }
+        #extract-preset { margin-left: auto; width: 180px; min-width: 180px; }
+        #extract-preset .cs-morph { left: auto; right: 0; width: 180px; }
     </style>
 </head>
 <body class="bg-bg text-txt min-h-screen">
@@ -176,27 +178,21 @@
         const RESOURCE_TYPES = ['NOTE', 'PDF', 'VIDEO', 'WEBSITE', 'REFERENCE'];
 
         const THEMES = {
-            'alduin': { name: 'alduin', bg: '#0B0C07', surface: '#1C1D15', 'surface-2': '#262819', txt: '#FFFBF4', txt2: '#C9BFA8', txt3: '#756F5A', border: '#4A473A', 'border-2': '#6B6754', accent: '#D9A653' },
-            'terminal': { name: 'terminal', bg: '#000000', surface: '#0A0F0A', 'surface-2': '#10190F', txt: '#33FF66', txt2: '#22CC55', txt3: '#1F7A3D', border: '#0D3D1E', 'border-2': '#2A9950', accent: '#00FFC2' },
-            'miami nights': { name: 'miami nights', bg: '#17151F', surface: '#1F1B29', 'surface-2': '#292233', txt: '#FBF7FF', txt2: '#4DD8E8', txt3: '#7A7290', border: '#3A3350', 'border-2': '#5C4E78', accent: '#FF3EA5' },
-            'olivia': { name: 'olivia', bg: '#1C1C1C', surface: '#2A2A2A', 'surface-2': '#3A3A3A', txt: '#F5F5F5', txt2: '#E0BFBF', txt3: '#888888', border: '#444444', 'border-2': '#555555', accent: '#FF69B4' },
+            'sakura': { name: 'sakura', bg: '#FFF6F5', surface: '#FFEAEA', 'surface-2': '#FBD9DC', txt: '#2B1418', txt2: '#7A4A55', txt3: '#B98E97', border: '#F0D3D6', 'border-2': '#E0B3B9', accent: '#D1266F' },
             'cheesecake': { name: 'cheesecake', bg: '#FDF6E3', surface: '#F7EAC9', 'surface-2': '#F0DBA8', txt: '#4A3820', txt2: '#7A5C34', txt3: '#B49A6E', border: '#DEC28D', 'border-2': '#CBA96D', accent: '#C1443E' },
+            'seafoam': { name: 'seafoam', bg: '#F1FAF6', surface: '#FFFFFF', 'surface-2': '#DFF3E8', txt: '#0F2E22', txt2: '#3E6B54', txt3: '#82A896', border: '#C7E8D7', 'border-2': '#A9D6BF', accent: '#E8734A' },
+            'porcelain': { name: 'porcelain', bg: '#F7F8FA', surface: '#FFFFFF', 'surface-2': '#EAEEF3', txt: '#14171F', txt2: '#3E4657', txt3: '#8992A3', border: '#DDE2EA', 'border-2': '#C3CBD7', accent: '#178C82' },
+            'wisteria': { name: 'wisteria', bg: '#F6F3FB', surface: '#FFFFFF', 'surface-2': '#EBE4F5', txt: '#241B33', txt2: '#5B4A73', txt3: '#9683AD', border: '#DCCFEA', 'border-2': '#C3AEDA', accent: '#8B5CF6' },
             'pale nimbus': { name: 'pale nimbus', bg: '#EEF2F7', surface: '#FFFFFF', 'surface-2': '#E4E9F0', txt: '#1A202C', txt2: '#46536B', txt3: '#7C8AA0', border: '#C7D0DC', 'border-2': '#A7B3C4', accent: '#3B6FE0' },
+            'claude': { name: 'claude', bg: '#262624', surface: '#30302E', 'surface-2': '#3A3A38', txt: '#EEEEEC', txt2: '#C2C0B6', txt3: '#8C8A80', border: '#454440', 'border-2': '#5C5A54', accent: '#D97757' },
+            'olivia': { name: 'olivia', bg: '#1C1C1C', surface: '#2A2A2A', 'surface-2': '#3A3A3A', txt: '#F5F5F5', txt2: '#E0BFBF', txt3: '#888888', border: '#444444', 'border-2': '#555555', accent: '#FF69B4' },
+            'miami nights': { name: 'miami nights', bg: '#17151F', surface: '#1F1B29', 'surface-2': '#292233', txt: '#FBF7FF', txt2: '#4DD8E8', txt3: '#7A7290', border: '#3A3350', 'border-2': '#5C4E78', accent: '#FF3EA5' },
+            'velvet': { name: 'velvet', bg: '#170D0F', surface: '#241417', 'surface-2': '#301A1F', txt: '#F7EAEA', txt2: '#D1A0A8', txt3: '#8A5F66', border: '#442027', 'border-2': '#66303B', accent: '#E23B4D' },
+            'obsidian ember': { name: 'obsidian ember', bg: '#0D0A0A', surface: '#1A1212', 'surface-2': '#241816', txt: '#FCEEE7', txt2: '#D9A98F', txt3: '#8A5F4F', border: '#3D2620', 'border-2': '#5C392E', accent: '#FF5E3A' },
+            'alduin': { name: 'alduin', bg: '#0B0C07', surface: '#1C1D15', 'surface-2': '#262819', txt: '#FFFBF4', txt2: '#C9BFA8', txt3: '#756F5A', border: '#4A473A', 'border-2': '#6B6754', accent: '#D9A653' },
+            'abyss': { name: 'abyss', bg: '#05080F', surface: '#0B121F', 'surface-2': '#101B2E', txt: '#E8F0FF', txt2: '#9FB6D9', txt3: '#5A7599', border: '#1C2E4A', 'border-2': '#2C4870', accent: '#3FD1E0' },
+            'terminal': { name: 'terminal', bg: '#000000', surface: '#0A0F0A', 'surface-2': '#10190F', txt: '#33FF66', txt2: '#22CC55', txt3: '#1F7A3D', border: '#0D3D1E', 'border-2': '#2A9950', accent: '#00FFC2' },
         };
-
-        const SQL_SCHEMA = `-- STUDY TRACKER - Supabase Database Schema
-        CREATE TABLE IF NOT EXISTS profiles (id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE, display_name TEXT, email TEXT, created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW());
-        CREATE TABLE IF NOT EXISTS subjects (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL, name TEXT NOT NULL, code TEXT, description TEXT, target_progress INTEGER DEFAULT 100, created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW());
-        CREATE TABLE IF NOT EXISTS tasks (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL, subject_id UUID REFERENCES subjects(id) ON DELETE CASCADE, title TEXT NOT NULL, description TEXT, status TEXT DEFAULT 'TODO', priority TEXT DEFAULT 'MEDIUM', due_date DATE, xp_reward INTEGER DEFAULT 25, estimated_minutes INTEGER, created_at TIMESTAMPTZ DEFAULT NOW(), completed_at TIMESTAMPTZ, updated_at TIMESTAMPTZ DEFAULT NOW());
-        CREATE TABLE IF NOT EXISTS habits (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL, name TEXT NOT NULL, description TEXT, frequency TEXT DEFAULT 'daily', xp_reward INTEGER DEFAULT 15, active BOOLEAN DEFAULT TRUE, created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW());
-        CREATE TABLE IF NOT EXISTS habit_completions (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), habit_id UUID REFERENCES habits(id) ON DELETE CASCADE NOT NULL, user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL, completed_date DATE NOT NULL, xp_awarded INTEGER, created_at TIMESTAMPTZ DEFAULT NOW(), UNIQUE(habit_id, completed_date));
-        CREATE TABLE IF NOT EXISTS resources (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL, subject_id UUID REFERENCES subjects(id) ON DELETE CASCADE, title TEXT NOT NULL, description TEXT, type TEXT DEFAULT 'NOTE', url TEXT, notes TEXT, created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW());
-        CREATE TABLE IF NOT EXISTS rewards (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL, name TEXT NOT NULL, description TEXT, xp_cost INTEGER NOT NULL, active BOOLEAN DEFAULT TRUE, created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW());
-        CREATE TABLE IF NOT EXISTS reward_redemptions (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL, reward_id UUID REFERENCES rewards(id) ON DELETE CASCADE NOT NULL, xp_spent INTEGER NOT NULL, redeemed_at TIMESTAMPTZ DEFAULT NOW());
-        CREATE TABLE IF NOT EXISTS xp_transactions (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL, amount INTEGER NOT NULL, source_type TEXT, source_id UUID, description TEXT, created_at TIMESTAMPTZ DEFAULT NOW());
-        ALTER TABLE profiles ENABLE ROW LEVEL SECURITY; ALTER TABLE subjects ENABLE ROW LEVEL SECURITY; ALTER TABLE tasks ENABLE ROW LEVEL SECURITY; ALTER TABLE habits ENABLE ROW LEVEL SECURITY; ALTER TABLE habit_completions ENABLE ROW LEVEL SECURITY; ALTER TABLE resources ENABLE ROW LEVEL SECURITY; ALTER TABLE rewards ENABLE ROW LEVEL SECURITY; ALTER TABLE reward_redemptions ENABLE ROW LEVEL SECURITY; ALTER TABLE xp_transactions ENABLE ROW LEVEL SECURITY;
-        CREATE POLICY "profiles_select" ON profiles FOR SELECT USING (auth.uid() = id); CREATE POLICY "profiles_insert" ON profiles FOR INSERT WITH CHECK (auth.uid() = id); CREATE POLICY "profiles_update" ON profiles FOR UPDATE USING (auth.uid() = id);
-        CREATE POLICY "subjects_all" ON subjects FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id); CREATE POLICY "tasks_all" ON tasks FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id); CREATE POLICY "habits_all" ON habits FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id); CREATE POLICY "habit_completions_all" ON habit_completions FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id); CREATE POLICY "resources_all" ON resources FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id); CREATE POLICY "rewards_all" ON rewards FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id); CREATE POLICY "reward_redemptions_all" ON reward_redemptions FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id); CREATE POLICY "xp_transactions_all" ON xp_transactions FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);`;
 
         // ==========================================================
         // APPLICATION STATE
@@ -213,7 +209,8 @@
             theme: 'alduin',
             customTheme: null,
             themeTab: 'presets',
-            favoriteThemes: []
+            favoriteThemes: [],
+            extractPresetName: null,
         };
 
         // ==========================================================
@@ -243,6 +240,7 @@
             const aRgb = hexToRgb(theme.accent);
             root.setProperty('--c-accent-dim', `rgba(${aRgb}, 0.12)`);
             root.setProperty('--c-accent-hover', `rgba(${aRgb}, 0.22)`);
+            updateFavicon(theme.bg, theme.txt);
         }
 
         function loadTheme() {
@@ -470,7 +468,8 @@
             closeAllCustomSelects();
             if (!isOpen) {
                 const btnHeight = 34;
-                const listHeight = list.scrollHeight;
+                const maxListHeight = 200;
+                const listHeight = Math.min(list.scrollHeight, maxListHeight);
                 morph.style.height = `${btnHeight + listHeight}px`;
                 morph.classList.add('open');
             }
@@ -497,6 +496,27 @@
                         </button>
                         <ul class="cs-opts-list" id="${id}-opts">
                             ${options.map(o => `<li class="cs-opt ${o.value === currentVal ? 'active' : ''}" onclick="setCustomFilter('${stateKey}', '${o.value}')">${o.label}</li>`).join('')}
+                        </ul>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderExtractDropdown() {
+            const options = Object.keys(THEMES).map(name => ({
+                value: name,
+                label: name.charAt(0).toUpperCase() + name.slice(1)
+            }));
+            const currentVal = S.extractPresetName || '';
+            return `
+                <div class="custom-select" id="extract-preset">
+                    <div class="cs-morph" id="extract-preset-morph">
+                        <button class="cs-btn" onclick="toggleCustomSelect('extract-preset')" type="button">
+                            <span>Extract from</span>
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                        </button>
+                        <ul class="cs-opts-list" id="extract-preset-opts">
+                            ${options.map(o => `<li class="cs-opt ${o.value === currentVal ? 'active' : ''}" onclick="extractThemePreset('${o.value}')">${o.label}</li>`).join('')}
                         </ul>
                     </div>
                 </div>
@@ -909,7 +929,7 @@
                 <div class="flex flex-wrap items-center gap-3">
                     <div class="relative flex-1 min-w-[180px]">
                         <span class="absolute left-3 top-1/2 -translate-y-1/2 text-txt-3">${IC.search}</span>
-                        <input class="pl-8" placeholder="    Search tasks..." value="${escAttr(S.taskSearch)}" oninput="S.taskSearch=this.value; document.getElementById('task-list-container').innerHTML = renderTaskList()">
+                        <input class="pl-8" placeholder="Search tasks..." value="${escAttr(S.taskSearch)}" oninput="S.taskSearch=this.value; document.getElementById('task-list-container').innerHTML = renderTaskList()">
                     </div>
                     <div id="task-select-filters" class="flex flex-wrap items-center gap-3">${renderTaskSelectFilters()}</div>
                 </div>
@@ -1105,10 +1125,14 @@
                         </div>
                     </button>`;
                 }).join('');
-            } else {
-                if (!S.customTheme) { const baseTheme = activeTheme && activeTheme !== 'custom' ? THEMES[activeTheme] : THEMES['alduin']; S.customTheme = JSON.parse(JSON.stringify(baseTheme)); }
-                const custom = S.customTheme;
-                themeHtml = `<div class="space-y-4">
+                } else {
+                    if (!S.customTheme) { const baseTheme = activeTheme && activeTheme !== 'custom' ? THEMES[activeTheme] : THEMES['alduin']; S.customTheme = JSON.parse(JSON.stringify(baseTheme)); }
+                    const custom = S.customTheme;
+                    themeHtml = `<div class="space-y-4">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-medium text-txt-2">Custom Theme</span>
+                            ${renderExtractDropdown()}
+                        </div>
                     <div class="flex items-center justify-between"><label class="w-20 mb-0 flex-shrink-0">Background</label><input type="color" class="flex-1" value="${custom.bg}" onchange="setCustomTheme('bg', this.value)"></div>
                     <div class="flex items-center justify-between"><label class="w-20 mb-0 flex-shrink-0">Surface</label><input type="color" class="flex-1" value="${custom.surface}" onchange="setCustomTheme('surface', this.value)"></div>
                     <div class="flex items-center justify-between"><label class="w-20 mb-0 flex-shrink-0">Accent</label><input type="color" class="flex-1" value="${custom.accent}" onchange="setCustomTheme('accent', this.value)"></div>
@@ -1309,6 +1333,18 @@
             localStorage.setItem('sq_theme', 'custom');
             localStorage.setItem('sq_custom_theme', JSON.stringify(S.customTheme));
             applyTheme(S.customTheme);
+        };
+
+        window.extractThemePreset = function(name) {
+            if (!name || !THEMES[name]) return;
+            S.customTheme = JSON.parse(JSON.stringify(THEMES[name]));
+            S.theme = 'custom';
+            S.extractPresetName = name;
+            localStorage.setItem('sq_theme', 'custom');
+            localStorage.setItem('sq_custom_theme', JSON.stringify(S.customTheme));
+            applyTheme(S.customTheme);
+            closeAllCustomSelects();
+            document.getElementById('theme-list-container').innerHTML = renderThemeList();
         };
 
         window.disconnectSupabase = function() {
