@@ -331,7 +331,13 @@
                 _springPressedBtn = null;
             });
         });
-        function totalXP() { return S.xpTransactions.reduce((s, t) => s + t.amount, 0); }
+
+        function totalXP() {
+            let total = S.xpTransactions.reduce((s, t) => s + t.amount, 0);
+            let spent = S.redemptions.reduce((s, r) => s + r.xp_spent, 0);
+            return Math.max(0, total - spent);
+        }
+
         function xpForLevel(n) { return XP_BASE + (n - 1) * XP_INCREMENT; }
         function level() { let xp = Math.max(0, totalXP()); let lvl = 1; while (xp >= xpForLevel(lvl)) { xp -= xpForLevel(lvl); lvl++; } return lvl; }
         function xpInLevel() { let xp = Math.max(0, totalXP()); let lvl = 1; while (xp >= xpForLevel(lvl)) { xp -= xpForLevel(lvl); lvl++; } return xp; }
@@ -504,10 +510,14 @@
             obj[keys[keys.length - 1]] = val;
             closeAllCustomSelects();
             if (keys[0] === 'taskFilter' || keys[0] === 'taskSort') {
+                const filterContainer = document.getElementById('task-select-filters');
+                if (filterContainer) filterContainer.innerHTML = renderTaskSelectFilters();
                 const listContainer = document.getElementById('task-list-container');
                 if (listContainer) { listContainer.innerHTML = renderTaskList(); return; }
             }
             if (keys[0] === 'resourceFilter') {
+                const filterContainer = document.getElementById('resource-select-filters');
+                if (filterContainer) filterContainer.innerHTML = renderResourceSelectFilters();
                 const listContainer = document.getElementById('resource-list-container');
                 if (listContainer) { listContainer.innerHTML = renderResourceList(); return; }
             }
@@ -879,11 +889,18 @@
             </div>`;
         }
 
-        function renderTasks() {
+        function renderTaskSelectFilters() {
             const subjectOpts = [{value: 'all', label: 'All Domains'}, ...S.subjects.map(s => ({value: s.id, label: s.name}))];
             const statusOpts = [{value: 'all', label: 'All Phases'}, ...STATUSES.map(s => ({value: s, label: statusLabel(s)}))];
             const priorityOpts = [{value: 'all', label: 'All Tiers'}, ...PRIORITIES.map(p => ({value: p, label: p}))];
             const sortOpts = [{value: 'due_date', label: 'Deadline'}, {value: 'priority', label: 'Tier'}, {value: 'created', label: 'Recent'}];
+            return `${renderCustomSelect('filter-subj', subjectOpts, S.taskFilter.subject, 'taskFilter.subject')}
+                ${renderCustomSelect('filter-status', statusOpts, S.taskFilter.status, 'taskFilter.status')}
+                ${renderCustomSelect('filter-prio', priorityOpts, S.taskFilter.priority, 'taskFilter.priority')}
+                ${renderCustomSelect('filter-sort', sortOpts, S.taskSort, 'taskSort')}`;
+        }
+
+        function renderTasks() {
             return `<div class="page-enter space-y-4">
                 <div class="flex items-center justify-between">
                     <div class="text-sm font-semibold">Tasks</div>
@@ -894,10 +911,7 @@
                         <span class="absolute left-3 top-1/2 -translate-y-1/2 text-txt-3">${IC.search}</span>
                         <input class="pl-8" placeholder="    Search tasks..." value="${escAttr(S.taskSearch)}" oninput="S.taskSearch=this.value; document.getElementById('task-list-container').innerHTML = renderTaskList()">
                     </div>
-                    ${renderCustomSelect('filter-subj', subjectOpts, S.taskFilter.subject, 'taskFilter.subject')}
-                    ${renderCustomSelect('filter-status', statusOpts, S.taskFilter.status, 'taskFilter.status')}
-                    ${renderCustomSelect('filter-prio', priorityOpts, S.taskFilter.priority, 'taskFilter.priority')}
-                    ${renderCustomSelect('filter-sort', sortOpts, S.taskSort, 'taskSort')}
+                    <div id="task-select-filters" class="flex flex-wrap items-center gap-3">${renderTaskSelectFilters()}</div>
                 </div>
                 <div id="task-list-container">${renderTaskList()}</div>
             </div>`;
@@ -928,8 +942,12 @@
             </div>`;
         }
 
-        function renderResources() {
+        function renderResourceSelectFilters() {
             const typeOpts = [{value: 'all', label: 'All Formats'}, ...RESOURCE_TYPES.map(t => ({value: t, label: t}))];
+            return renderCustomSelect('filter-res', typeOpts, S.resourceFilter, 'resourceFilter');
+        }
+
+        function renderResources() {
             const hasSelected = S.selectedResources.length > 0;
             return `<div class="page-enter space-y-4">
                 <div class="flex items-center justify-between">
@@ -949,7 +967,7 @@
                         <span class="absolute left-3 top-1/2 -translate-y-1/2 text-txt-3">${IC.search}</span>
                         <input id="resource-search-input" class="pl-8" placeholder="    Search resources..." value="${escAttr(S.resourceSearch)}" oninput="handleResourceSearch(this.value)">
                     </div>
-                    ${renderCustomSelect('filter-res', typeOpts, S.resourceFilter, 'resourceFilter')}
+                    <div id="resource-select-filters">${renderResourceSelectFilters()}</div>
                     <div id="bulk-delete-container" class="${hasSelected ? '' : 'hidden'}">
                         <button class="btn btn-danger btn-sm" onclick="deleteSelectedResources()">${IC.trash} Delete Selected (<span id="selected-count">${S.selectedResources.length}</span>)</button>
                     </div>
@@ -1463,7 +1481,7 @@
                 <div><label>Due Date</label><input id="modal-due" type="date"></div>
                 <div class="grid grid-cols-2 gap-2">
                     <div><label>Priority</label><select id="modal-prio">${PRIORITIES.map(p => `<option value="${p}">${p}</option>`).join('')}</select></div>
-                    <div><label>XP</label><input id="modal-xp" type="number" value="25"></div>
+                    <div><label>XP</label><input id="modal-xp" type="number" value="25" min="0"></div>
                 </div>
                 <div><label>Description</label><textarea id="modal-desc" placeholder="Optional description..."></textarea></div>
                 <button class="btn btn-accent w-full" onclick="saveTask('${subjId || ''}')">Save</button>
@@ -1497,7 +1515,7 @@
                 <div><label>Due Date</label><input id="modal-due" type="date" value="${t.due_date || ''}"></div>
                 <div class="grid grid-cols-2 gap-2">
                     <div><label>Priority</label><select id="modal-prio">${PRIORITIES.map(p => `<option value="${p}" ${p === t.priority ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
-                    <div><label>XP</label><input id="modal-xp" type="number" value="${t.xp_reward}"></div>
+                    <div><label>XP</label><input id="modal-xp" type="number" value="${t.xp_reward}" min="0"></div>
                 </div>
                 <div><label>Status</label><select id="modal-status">${STATUSES.map(s => `<option value="${s}" ${s === t.status ? 'selected' : ''}>${statusLabel(s)}</option>`).join('')}</select></div>
                 <div><label>Description</label><textarea id="modal-desc" placeholder="Optional description...">${escHtml(t.description || '')}</textarea></div>
@@ -1534,7 +1552,8 @@
                     S.xpTransactions.push(xp);
                     if (level() > oldLevel) { playLevelUpDing(); toast(`Level Up! You reached Level ${level()}`, 'ok'); }
                 } else if (t.status === 'DONE' && newStatus !== 'DONE') {
-                    const xp = await db.insert('xp_transactions', { user_id: S.user.id, amount: -t.xp_reward, source_type: 'task', source_id: id, description: `Uncompleted: ${title}` });
+                    const revokeAmount = -Math.min(t.xp_reward, Math.max(0, totalXP()));
+                    const xp = await db.insert('xp_transactions', { user_id: S.user.id, amount: revokeAmount, source_type: 'task', source_id: id, description: `Uncompleted: ${title}` });
                     S.xpTransactions.push(xp);
                 }
                 const idx = S.tasks.findIndex(x => x.id === id);
@@ -1555,11 +1574,15 @@
                 const idx = S.tasks.findIndex(x => x.id === id);
                 S.tasks[idx] = updated;
                 if (!wasDone && newStatus === 'DONE') {
+                    console.log('Inserting XP for task:', t.title, 'Amount:', t.xp_reward);
                     const xp = await db.insert('xp_transactions', { user_id: S.user.id, amount: t.xp_reward, source_type: 'task', source_id: id, description: `Completed: ${t.title}` });
+                    console.log('Supabase returned:', xp);
                     S.xpTransactions.push(xp);
                     if (level() > oldLevel) { playLevelUpDing(); toast(`Level Up! You reached Level ${level()}`, 'ok'); }
                 } else if (wasDone && newStatus === 'TODO') {
-                    const xpToRevoke = await db.insert('xp_transactions', { user_id: S.user.id, amount: -t.xp_reward, source_type: 'task', source_id: id, description: `Uncompleted: ${t.title}` });
+                    const revokeAmount = -Math.min(t.xp_reward, Math.max(0, totalXP()));
+                    const xpToRevoke = await db.insert('xp_transactions', { user_id: S.user.id, amount: revokeAmount, source_type: 'task', source_id: id, description: `Uncompleted: ${t.title}` });
+                    console.log('Supabase returned:', xpToRevoke);
                     S.xpTransactions.push(xpToRevoke);
                 }
                 render();
@@ -1935,8 +1958,8 @@
             try {
                 const rd = await db.redeemReward(id, r.xp_cost);
                 S.redemptions.push(rd);
-                await db.insert('xp_transactions', { user_id: S.user.id, amount: -r.xp_cost, source_type: 'reward', source_id: id, description: `Redeemed: ${r.name}` });
-                await loadAllData();
+                const xpTrans = await db.insert('xp_transactions', { user_id: S.user.id, amount: -r.xp_cost, source_type: 'reward', source_id: id, description: `Redeemed: ${r.name}` });
+                S.xpTransactions.push(xpTrans);
                 render();
                 toast('Reward redeemed!', 'ok');
             } catch(e) { toast('Failed to redeem', 'err'); }
