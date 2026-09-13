@@ -110,6 +110,7 @@
         @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
         .bar-fill { transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1); }
         input, select, textarea { background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 6px; padding: 12px 16px !important; color: var(--c-txt); font-size: 13px; font-family: inherit; outline: none; transition: border-color 0.15s; width: 100%; box-sizing: border-box; }
+        input.search-input { padding-left: 36px !important; }
         input:focus, select:focus, textarea:focus { border-color: var(--c-accent); }
         input::placeholder, textarea::placeholder { color: var(--c-txt-3); }
         select option { background: var(--c-surface) !important; color: var(--c-txt) !important; }
@@ -165,12 +166,33 @@
         .tour-mask { position: fixed; background: rgba(5,5,5,0.72); z-index: 9998; pointer-events: auto; transition: all 0.35s cubic-bezier(0.4,0,0.2,1); }
         .tour-ring { position: fixed; z-index: 9998; border-radius: 10px; box-shadow: 0 0 0 3px var(--c-accent), 0 0 24px rgba(0,0,0,0.5); pointer-events: none; transition: all 0.35s cubic-bezier(0.4,0,0.2,1); }
         .tour-backdrop { position: fixed; inset: 0; background: rgba(5,5,5,0.72); z-index: 9998; pointer-events: auto; animation: fadeIn 0.25s ease-out; }
-        .tour-card { position: fixed; z-index: 9999; background: var(--c-surface); border: 1px solid var(--c-border-2); border-radius: 12px; padding: 18px; box-shadow: 0 20px 50px rgba(0,0,0,0.45); animation: tourCardIn 0.3s cubic-bezier(0.34,1.56,0.64,1); }
+         @media (min-width: 768px) {
+            .tour-card { padding: 24px; }
+            .tour-card .tour-title { font-size: 20px; margin-bottom: 8px; }
+            .tour-card .tour-desc { font-size: 16px; line-height: 1.6; }
+        }
+        .tour-card { position: fixed; z-index: 9999; background: var(--c-surface); border: 1px solid var(--c-border-2); border-radius: 12px; padding: 18px; box-shadow: 0 20px 50px rgba(0,0,0,0.45); transition: top 0.45s cubic-bezier(0.22, 1, 0.36, 1), left 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+        .tour-card-content { transition: opacity 0.14s ease-out; }
+        .tour-card-content.tour-fade-out { opacity: 0; transition: opacity 0.1s ease-in; }
         @keyframes tourCardIn { from { opacity: 0; transform: scale(0.92) translateY(6px); } to { opacity: 1; transform: scale(1) translateY(0); } }
         .tour-dots { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; justify-content: center; }
         .tour-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--c-border-2); transition: all 0.2s; }
         .tour-dot.active { background: var(--c-accent); width: 14px; border-radius: 3px; }
 
+        /* --------- Boards ------------ */
+        .board-container { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; align-items: start; }
+        .board-col { border-radius: 10px; background: var(--c-surface); border: 1px solid var(--c-border); overflow: hidden; touch-action: none; }
+        .board-col.dragging { box-shadow: 0 20px 40px rgba(0,0,0,0.4); cursor: grabbing; }
+        .board-col-header { padding: 10px 12px; font-size: 12px; font-weight: 600; cursor: grab; user-select: none; }
+        .board-col-body { padding: 10px; display: flex; flex-direction: column; gap: 8px; min-height: 48px; }
+        .board-task { border-radius: 8px; padding: 8px 10px; background: var(--c-surface-2); border: 1px solid var(--c-border); }
+        .board-add-item { font-size: 12px; color: var(--c-txt-3); padding: 8px 10px; cursor: pointer; border-radius: 6px; display: flex; align-items: center; gap: 6px; }
+        .board-add-item:hover { color: var(--c-txt); background: var(--c-surface-2); }
+        .view-toggle-btn { padding: 6px 12px; font-size: 12px; font-weight: 500; border: none; background: transparent; color: var(--c-txt-3); cursor: pointer; transition: all 0.15s; }
+        .view-toggle-btn.active { background: var(--c-accent-dim); color: var(--c-accent); }
+        @media (max-width: 767px) {
+            .board-container { grid-template-columns: 1fr; }
+        }
     </style>
 </head>
 <body class="bg-bg text-txt min-h-screen">
@@ -224,6 +246,7 @@
             extractPresetName: null,
             tourActive: false,
             tourStepIndex: 0,
+            subjectViewMode: localStorage.getItem('sq_subject_view') || 'cards',
         };
 
         // ==========================================================
@@ -398,8 +421,7 @@
 
         function totalXP() {
             let total = S.xpTransactions.reduce((s, t) => s + t.amount, 0);
-            let spent = S.redemptions.reduce((s, r) => s + r.xp_spent, 0);
-            return Math.max(0, total - spent);
+            return Math.max(0, total);
         }
 
         function xpForLevel(n) { return XP_BASE + (n - 1) * XP_INCREMENT; }
@@ -409,6 +431,26 @@
         function overallProgress() { const t = S.tasks.length; return !t ? 0 : Math.round((S.tasks.filter(t => t.status === 'DONE').length / t) * 100); }
         function subjectProgress(subj) { const t = S.tasks.filter(t => t.subject_id === subj.id); const total = t.length; return !total ? 0 : Math.round((t.filter(t => t.status === 'DONE').length / total) * 100); }
         function subjectXP(subjId) { return S.xpTransactions.filter(x => x.source_type === 'task' && S.tasks.find(t => t.id === x.source_id && t.subject_id === subjId)).reduce((s, x) => s + x.amount, 0); }
+        function getSubjectOrder() {
+            try { return JSON.parse(localStorage.getItem(`sq_subject_order_${S.user?.id}`) || '[]'); } catch(e) { return []; }
+        }
+        function saveSubjectOrder(order) {
+            localStorage.setItem(`sq_subject_order_${S.user?.id}`, JSON.stringify(order));
+        }
+        function orderedSubjects() {
+            const order = getSubjectOrder();
+            const map = new Map(S.subjects.map(s => [s.id, s]));
+            const ordered = order.map(id => map.get(id)).filter(Boolean);
+            const remaining = S.subjects.filter(s => !order.includes(s.id));
+            return [...ordered, ...remaining];
+        }
+        const BOARD_COLORS = ['#D9A653','#E8734A','#4DD8E8','#D1266F','#8B5CF6','#178C82','#3FD1E0','#00FFC2'];
+        function subjectColor(subj) {
+            if (subj.color) return subj.color;
+            let hash = 0;
+            for (let i = 0; i < subj.id.length; i++) hash = (hash * 31 + subj.id.charCodeAt(i)) >>> 0;
+            return BOARD_COLORS[hash % BOARD_COLORS.length];
+        }
         function todayStr() { return new Date().toISOString().split('T')[0]; }
         function isOverdue(d) { return d && d < todayStr(); }
         function habitStreak(habit) {
@@ -476,7 +518,7 @@
             },
         };
 
-        async function loadAllData() {
+        async function loadAllData(retryCount = 0) {
             S.loading = true;
             try {
                 const [profile, subjects, tasks, habits, hCompletions, resources, rewards, redemptions, xpTrans] = await Promise.all([
@@ -489,23 +531,28 @@
                     const fallbackName = S.user.user_metadata?.display_name || S.user.email.split('@')[0];
                     try { S.profile = await db.updateProfile(fallbackName); } catch (e) { S.profile = { display_name: fallbackName }; }
                 }
-                } catch (e) {
-                        console.error('Failed to load data:', e);
-                        
-                        // Handle clock skew error
-                        if (e.message?.includes('JWT issued at future') || e.message?.includes('future')) {
-                            toast('Clock sync issue detected. Signing out...', 'err');
-                            await db.signOut();
-                            S.user = null;
-                            S.session = null;
-                            setTimeout(() => render(), 1500);
-                            return;
-                        }
-                        
-                        toast(`Load failed: ${e.message || e.code || 'unknown error'}`, 'err');
-                    }
-                    S.loading = false;
+            } catch (e) {
+                console.error('Failed to load data:', e);
+
+                const isClockSkew = e.message?.toLowerCase().includes('issued in the future') || e.message?.toLowerCase().includes('issued at future');
+
+                if (isClockSkew && retryCount < 3) {
+                    // Usually transient right after sign-in — wait and retry instead of signing the user out
+                    setTimeout(() => loadAllData(retryCount + 1), 1000 * (retryCount + 1));
+                    return;
                 }
+
+                if (isClockSkew) {
+                    toast('Your device clock seems out of sync with the server. Please check your system time and try again.', 'err');
+                    S.loading = false;
+                    render();
+                    return;
+                }
+
+                toast(`Load failed: ${e.message || e.code || 'unknown error'}`, 'err');
+            }
+            S.loading = false;
+        }
 
         // ==========================================================
         // UI HELPERS
@@ -650,16 +697,16 @@
             { title: 'Your Command Center', desc: 'Track your level and XP at a glance — this grows every time you complete tasks and habits.', page: 'dashboard', selector: '[data-tour="stat-level"]' },
             { title: "Today's Focus", desc: "Overdue, due-today and upcoming tasks all surface here so nothing slips through.", page: 'dashboard', selector: '[data-tour="today-panel"]', mobileFallback: '[data-tour="nav-dashboard"]' },
 
-            { title: 'Subjects', desc: 'This tab organizes your studies by subject.', page: 'subjects', selector: '[data-tour="nav-subjects"]', mobileFallback: '[data-tour="mobile-menu-btn"]' },
+            { title: 'Subjects', desc: 'This tab organizes your studies by subject.', page: 'subjects', selector: '[data-tour="nav-subjects"]', mobileFallback: '[data-tour="bottom-nav-subjects"]' },
             { title: 'Add a Subject', desc: 'Each subject tracks its own progress and XP separately.', page: 'subjects', selector: '[data-tour="add-subject-btn"]' },
 
-            { title: 'Tasks', desc: 'This tab holds everything you need to get done.', page: 'tasks', selector: '[data-tour="nav-tasks"]', mobileFallback: '[data-tour="mobile-menu-btn"]' },
+            { title: 'Tasks', desc: 'This tab holds everything you need to get done.', page: 'tasks', selector: '[data-tour="nav-tasks"]', mobileFallback: '[data-tour="bottom-nav-tasks"]' },
             { title: 'Add a Task', desc: 'Set due dates, priority, and an XP reward for each task.', page: 'tasks', selector: '[data-tour="add-task-btn"]' },
 
-            { title: 'Habits', desc: 'This tab is for things you want to do every day.', page: 'habits', selector: '[data-tour="nav-habits"]', mobileFallback: '[data-tour="mobile-menu-btn"]' },
+            { title: 'Habits', desc: 'This tab is for things you want to do every day.', page: 'habits', selector: '[data-tour="nav-habits"]', mobileFallback: '[data-tour="bottom-nav-habits"]' },
             { title: 'Add a Habit', desc: 'Daily habits build streaks — consistency is rewarded just like one-off tasks.', page: 'habits', selector: '[data-tour="add-habit-btn"]' },
 
-            { title: 'Resources', desc: 'This tab keeps your study material organized.', page: 'resources', selector: '[data-tour="nav-resources"]', mobileFallback: '[data-tour="mobile-menu-btn"]' },
+            { title: 'Resources', desc: 'This tab keeps your study material organized.', page: 'resources', selector: '[data-tour="nav-resources"]', mobileFallback: '[data-tour="bottom-nav-resources"]' },
             { title: 'Add Resources', desc: 'Drop in notes, PDFs, or links for any subject — drag and drop works too.', page: 'resources', selector: '[data-tour="drop-zone"]' },
 
             { title: 'Rewards', desc: 'This tab is where XP turns into something fun.', page: 'rewards', selector: '[data-tour="nav-rewards"]', mobileFallback: '[data-tour="mobile-menu-btn"]' },
@@ -705,9 +752,31 @@
                 paintTourStep(step, targetEl);
             }
 
-            function paintTourStep(step, targetEl) {
+            let _tourFadeTimeout = null;
+
+            function ensureTourDom() {
                 const root = document.getElementById('tour-root');
+                if (!root) return null;
+                if (!root.dataset.built) {
+                    root.innerHTML = `
+                        <div class="tour-mask" id="tour-mask-top"></div>
+                        <div class="tour-mask" id="tour-mask-bottom"></div>
+                        <div class="tour-mask" id="tour-mask-left"></div>
+                        <div class="tour-mask" id="tour-mask-right"></div>
+                        <div class="tour-ring" id="tour-ring"></div>
+                        <div class="tour-card" id="tour-card"><div class="tour-card-content" id="tour-card-content"></div></div>
+                    `;
+                    root.dataset.built = '1';
+                }
+                return root;
+            }
+
+            function paintTourStep(step, targetEl) {
+                const root = ensureTourDom();
                 if (!root) return;
+                const firstPaint = !root.dataset.painted;
+                root.dataset.painted = '1';
+
                 const isFirst = S.tourStepIndex === 0;
                 const isLast = S.tourStepIndex === TOUR_STEPS.length - 1;
                 const dots = TOUR_STEPS.map((_, i) => `<span class="tour-dot ${i === S.tourStepIndex ? 'active' : ''}"></span>`).join('');
@@ -720,34 +789,79 @@
                             <button class="btn btn-accent btn-sm" onclick="${isLast ? 'endTour()' : `goToTourStep(${S.tourStepIndex + 1})`}">${isLast ? 'Finish' : 'Next'}</button>
                         </div>
                     </div>`;
-                const cardInner = `<div class="text-sm font-semibold mb-1.5">${step.title}</div><div class="text-xs text-txt-2 leading-relaxed">${step.desc}</div>${controls}`;
-                const cardWidth = 300;
+                const isDesktop = window.innerWidth >= 768;
+                const cardInner = `<div class="tour-title text-sm font-semibold mb-1.5">${step.title}</div><div class="tour-desc text-xs text-txt-2 leading-relaxed">${step.desc}</div>${controls}`;
+                const cardWidth = isDesktop ? 418 : 330;
+                const vw = window.innerWidth, vh = window.innerHeight;
 
+                const maskTop = document.getElementById('tour-mask-top');
+                const maskBottom = document.getElementById('tour-mask-bottom');
+                const maskLeft = document.getElementById('tour-mask-left');
+                const maskRight = document.getElementById('tour-mask-right');
+                const ring = document.getElementById('tour-ring');
+                const card = document.getElementById('tour-card');
+                const content = document.getElementById('tour-card-content');
+
+                let top, left, width, height, hasRing;
                 if (targetEl) {
                     const rect = targetEl.getBoundingClientRect();
                     const pad = 8;
-                    const top = Math.max(rect.top - pad, 0);
-                    const left = Math.max(rect.left - pad, 0);
-                    const width = rect.width + pad * 2;
-                    const height = rect.height + pad * 2;
-                    const vw = window.innerWidth, vh = window.innerHeight;
-                    let cardTop = top + height + 14;
-                    if (cardTop + 170 > vh) cardTop = Math.max(top - 14 - 170, 10);
-                    let cardLeft = Math.min(Math.max(left, 12), vw - cardWidth - 12);
-
-                    root.innerHTML = `
-                        <div class="tour-mask" style="top:0;left:0;width:${vw}px;height:${top}px;"></div>
-                        <div class="tour-mask" style="top:${top + height}px;left:0;width:${vw}px;height:${Math.max(vh - (top + height), 0)}px;"></div>
-                        <div class="tour-mask" style="top:${top}px;left:0;width:${left}px;height:${height}px;"></div>
-                        <div class="tour-mask" style="top:${top}px;left:${left + width}px;width:${Math.max(vw - (left + width), 0)}px;height:${height}px;"></div>
-                        <div class="tour-ring" style="top:${top}px;left:${left}px;width:${width}px;height:${height}px;"></div>
-                        <div class="tour-card" style="top:${cardTop}px;left:${cardLeft}px;width:${cardWidth}px;">${cardInner}</div>
-                    `;
+                    top = Math.max(rect.top - pad, 0);
+                    left = Math.max(rect.left - pad, 0);
+                    width = rect.width + pad * 2;
+                    height = rect.height + pad * 2;
+                    hasRing = true;
                 } else {
-                    root.innerHTML = `
-                        <div class="tour-backdrop"></div>
-                        <div class="tour-card" style="top:50%;left:50%;width:320px;transform:translate(-50%,-50%);">${cardInner}</div>
-                    `;
+                    top = 0; left = 0; width = vw; height = vh;
+                    hasRing = false;
+                }
+
+                const applyRect = (el, t, l, w, h) => { el.style.top = t + 'px'; el.style.left = l + 'px'; el.style.width = w + 'px'; el.style.height = h + 'px'; };
+                const setInstant = (instant) => { [maskTop, maskBottom, maskLeft, maskRight, ring, card].forEach(el => { el.style.transition = instant ? 'none' : ''; }); };
+
+                if (firstPaint) setInstant(true);
+
+                applyRect(maskTop, 0, 0, vw, top);
+                applyRect(maskBottom, top + height, 0, vw, Math.max(vh - (top + height), 0));
+                applyRect(maskLeft, top, 0, left, height);
+                applyRect(maskRight, top, left + width, Math.max(vw - (left + width), 0), height);
+                applyRect(ring, top, left, width, height);
+                ring.style.opacity = hasRing ? '1' : '0';
+
+                let cardTop, cardLeft;
+                if (targetEl) {
+                    cardTop = top + height + 14;
+                    if (cardTop + 170 > vh) cardTop = Math.max(top - 14 - 170, 10);
+                    cardLeft = Math.min(Math.max(left, 12), vw - cardWidth - 12);
+                } else {
+                    cardTop = vh / 2 - 90;
+                    cardLeft = vw / 2 - cardWidth / 2;
+                }
+
+                // The card frame always glides to its new spot immediately — that's the "swish."
+                card.style.top = cardTop + 'px';
+                card.style.left = cardLeft + 'px';
+                card.style.width = cardWidth + 'px';
+
+                if (_tourFadeTimeout) { clearTimeout(_tourFadeTimeout); _tourFadeTimeout = null; }
+
+                if (firstPaint) {
+                    // Nothing to cross-fade from yet — just place the text immediately.
+                    content.innerHTML = cardInner;
+                } else {
+                    // Fade the old text out fast, swap it mid-flight, fade the new text in —
+                    // timed to land partway through the frame's glide.
+                    content.classList.add('tour-fade-out');
+                    _tourFadeTimeout = setTimeout(() => {
+                        content.innerHTML = cardInner;
+                        content.classList.remove('tour-fade-out');
+                        _tourFadeTimeout = null;
+                    }, 100);
+                }
+
+                if (firstPaint) {
+                    void root.offsetWidth; // force layout so the instant positioning commits before re-enabling transitions
+                    setInstant(false);
                 }
             }
 
@@ -763,8 +877,9 @@
             window.skipTour = window.endTour = function() {
                 localStorage.setItem('sq_tour_done', '1');
                 S.tourActive = false;
+                if (_tourFadeTimeout) { clearTimeout(_tourFadeTimeout); _tourFadeTimeout = null; }
                 const root = document.getElementById('tour-root');
-                if (root) root.innerHTML = '';
+                if (root) { root.innerHTML = ''; delete root.dataset.built; delete root.dataset.painted; }
                 window.removeEventListener('resize', renderTourStep);
             };
 
@@ -788,7 +903,8 @@
             const total = S.tasks.filter(t => t.subject_id === subj.id).length;
             const done = S.tasks.filter(t => t.subject_id === subj.id && t.status === 'DONE').length;
             const xp = subjectXP(subj.id);
-            return `<div class="scroll-anim bg-surface border border-border rounded-lg p-5 cursor-pointer hover:border-border-2 transition-colors slide-up relative group" onclick="navigate('subject/${subj.id}')">
+            const color = subjectColor(subj);
+            return `<div class="scroll-anim bg-surface border border-border rounded-lg p-5 cursor-pointer hover:border-border-2 transition-colors slide-up relative group" style="border-top: 3px solid ${color}" onclick="navigate('subject/${subj.id}')">
                 <div class="absolute top-2 right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity z-10">
                     <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation(); editSubject('${subj.id}')" title="Edit">${IC.edit}</button>
                     <button class="btn btn-ghost btn-sm hover:!text-danger hover:!border-danger" onclick="event.stopPropagation(); deleteSubject('${subj.id}')" title="Delete">${IC.trash}</button>
@@ -802,6 +918,45 @@
                     <div class="text-xs text-txt-2 tabular">${done} / ${total} completed</div>
                     ${xp > 0 ? `<div class="text-xs text-accent tabular mt-1">+${fmtNum(xp)} XP</div>` : ''}
                 </div>
+            </div>`;
+        }
+
+        function boardTaskCard(task) {
+            const done = task.status === 'DONE';
+            return `<div class="board-task ${done ? 'opacity-50' : ''}">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-medium ${done ? 'line-through text-txt-3' : ''} truncate">${escHtml(task.title)}</span>
+                    <button class="btn btn-ghost btn-sm flex-shrink-0" onclick="editTask('${task.id}')">${IC.edit}</button>
+                </div>
+                <label class="flex items-center gap-1.5 mt-1.5 cursor-pointer">
+                    <input type="checkbox" class="modal-checkbox" ${done ? 'checked' : ''} onchange="toggleTask('${task.id}')">
+                    <span class="text-[10px] text-txt-3">Done</span>
+                </label>
+            </div>`;
+        }
+
+        function renderBoardColumn(subj) {
+            const tasks = S.tasks.filter(t => t.subject_id === subj.id);
+            const pending = tasks.filter(t => t.status !== 'DONE');
+            const done = tasks.filter(t => t.status === 'DONE');
+            const color = subjectColor(subj);
+            return `<div class="board-col" data-subject-id="${subj.id}">
+                <div class="board-col-header" style="background:${color}22; border-bottom:1px solid ${color}55; color:${color}">
+                    <span class="truncate">${escHtml(subj.name)}</span>
+                </div>
+                <div class="board-col-body">
+                    ${pending.map(t => boardTaskCard(t)).join('')}
+                    ${done.map(t => boardTaskCard(t)).join('')}
+                    <div class="board-add-item" onclick="addTask('${subj.id}')">${IC.plus} New item</div>
+                </div>
+            </div>`;
+        }
+
+        function renderSubjectsBoard() {
+            const subjects = orderedSubjects();
+            if (!subjects.length) return emptyState('NO SUBJECTS', 'Create your first subject to organize your studies.');
+            return `<div class="board-container" id="board-container">
+                ${subjects.map(s => renderBoardColumn(s)).join('')}
             </div>`;
         }
 
@@ -976,7 +1131,7 @@
             return `<div class="space-y-3">
                 <div class="text-xs text-txt-3 mb-2">Create rewards to redeem with your XP.</div>
                 <div><label>Name</label><input id="ob-reward-name" placeholder="Movie Night"></div>
-                <div><label>XP Cost</label><input id="ob-reward-cost" type="number" placeholder="500"></div>
+                <div><label>XP Cost</label><input id="ob-reward-cost" type="number" placeholder="500" oninput="this.value = Math.max(0)"></div>
                 <button class="btn btn-ghost btn-sm w-full" onclick="addOnboardReward()">Add Reward</button>
                 ${S.rewards.length ? `<div class="mt-3 space-y-1">${S.rewards.map(r => `<div class="text-xs text-txt-2">${escHtml(r.name)} — ${r.xp_cost}XP</div>`).join('')}</div>` : ''}
             </div>`;
@@ -1067,15 +1222,22 @@
         }
 
         function renderSubjects() {
+            const mode = S.subjectViewMode;
             return `<div class="page-enter space-y-4 w-full">
-                <div class="flex items-center justify-between">
+                <div class="flex items-center justify-between flex-wrap gap-2">
                     <div>
                         <div class="text-sm font-semibold">Subjects</div>
                         <div class="text-xs text-txt-3">${S.subjects.length} total</div>
                     </div>
-                    <button class="btn btn-accent btn-sm spring-btn" data-tour="add-subject-btn" onclick="addSubject()">${IC.plus} Add Subject</button>
+                    <div class="flex items-center gap-2">
+                        <div class="flex bg-surface border border-border rounded-md overflow-hidden">
+                            <button class="view-toggle-btn ${mode === 'cards' ? 'active' : ''}" onclick="setSubjectViewMode('cards')">Cards</button>
+                            <button class="view-toggle-btn ${mode === 'board' ? 'active' : ''}" onclick="setSubjectViewMode('board')">Board</button>
+                        </div>
+                        <button class="btn btn-accent btn-sm spring-btn" data-tour="add-subject-btn" onclick="addSubject()">${IC.plus} Add Subject</button>
+                    </div>
                 </div>
-                ${S.subjects.length ? `<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 stagger w-full">${S.subjects.map(s => subjectCard(s)).join('')}</div>` : emptyState('NO SUBJECTS', 'Create your first subject to organize your studies.')}
+                ${mode === 'board' ? renderSubjectsBoard() : (S.subjects.length ? `<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 stagger w-full">${S.subjects.map(s => subjectCard(s)).join('')}</div>` : emptyState('NO SUBJECTS', 'Create your first subject to organize your studies.'))}
             </div>`;
         }
 
@@ -1141,7 +1303,7 @@
                 <div class="flex flex-wrap items-center gap-3">
                     <div class="relative flex-1 min-w-[180px]">
                         <span class="absolute left-3 top-1/2 -translate-y-1/2 text-txt-3">${IC.search}</span>
-                        <input class="pl-8" placeholder="Search tasks..." value="${escAttr(S.taskSearch)}" oninput="S.taskSearch=this.value; document.getElementById('task-list-container').innerHTML = renderTaskList()">
+                        <input class="search-input" placeholder="Search tasks..." value="${escAttr(S.taskSearch)}" oninput="S.taskSearch=this.value; document.getElementById('task-list-container').innerHTML = renderTaskList()">
                     </div>
                     <div id="task-select-filters" class="flex flex-wrap items-center gap-3">${renderTaskSelectFilters()}</div>
                 </div>
@@ -1197,7 +1359,7 @@
                 <div class="flex flex-wrap items-center gap-3">
                     <div class="relative flex-1 min-w-[180px]">
                         <span class="absolute left-3 top-1/2 -translate-y-1/2 text-txt-3">${IC.search}</span>
-                        <input id="resource-search-input" class="pl-8" placeholder="    Search resources..." value="${escAttr(S.resourceSearch)}" oninput="handleResourceSearch(this.value)">
+                        <input id="resource-search-input" class="search-input" placeholder="Search resources..." value="${escAttr(S.resourceSearch)}" oninput="handleResourceSearch(this.value)">
                     </div>
                     <div id="resource-select-filters">${renderResourceSelectFilters()}</div>
                     <div id="bulk-delete-container" class="${hasSelected ? '' : 'hidden'}">
@@ -1248,10 +1410,14 @@
         function renderRewards() {
             const xp = totalXP();
             const active = S.rewards.filter(r => r.active);
+            const redeemed = S.redemptions
+                .map(rd => ({ rd, reward: S.rewards.find(r => r.id === rd.reward_id) }))
+                .filter(x => x.reward)
+                .sort((a, b) => b.rd.redeemed_at.localeCompare(a.rd.redeemed_at));
             return `<div class="page-enter space-y-4 w-full">
                 <div class="flex items-center justify-between">
                     <div class="text-sm font-semibold">Rewards</div>
-                    <button class="btn btn-accent btn-sm" onclick="addReward()">${IC.plus} Add Reward</button>
+                    <button class="btn btn-accent btn-sm spring-btn" onclick="addReward()">${IC.plus} Add Reward</button>
                 </div>
                     <div class="bg-surface border border-border rounded-lg p-3 flex items-center justify-between" data-tour="xp-balance">
                         <span class="text-xs text-txt-3">Available XP</span>
@@ -1274,6 +1440,17 @@
                         </div>`;
                     }).join('') : `<div class="col-span-full text-center py-10"><div class="text-sm font-medium text-txt-3 mb-1">NO REWARDS</div><div class="text-xs text-txt-3">Create rewards to redeem with XP.</div></div>`}
                 </div>
+                ${redeemed.length ? `<div>${sectionTitle('REDEEMED')}
+                    <div class="bg-surface border border-border rounded-lg p-3 divide-y divide-border">
+                        ${redeemed.map(({rd, reward}) => `<div class="flex items-center justify-between py-2.5">
+                            <div>
+                                <div class="text-sm line-through text-txt-3">${escHtml(reward.name)}</div>
+                                <div class="text-[10px] text-txt-3">${fmtDateTime(rd.redeemed_at)}</div>
+                            </div>
+                            <span class="text-xs font-medium tabular text-txt-3">-${rd.xp_spent} XP</span>
+                        </div>`).join('')}
+                    </div>
+                </div>` : ''}
             </div>`;
         }
 
@@ -1463,7 +1640,7 @@
                     <div id="app-content" class="p-4 md:p-8 pb-24 md:pb-8 w-full">${content}</div>
                 </main>
             <div class="md:hidden bottom-nav flex items-center justify-around">
-                ${NAV.slice(0,5).map(n => `<button class="flex flex-col items-center gap-0.5 py-1 px-2 ${S.page === n.id ? 'text-accent' : 'text-txt-3'}" onclick="navigate('${n.id}')"><span>${n.icon}</span><span class="text-[9px]">${n.label}</span></button>`).join('')}
+                ${NAV.slice(0,5).map(n => `<button class="flex flex-col items-center gap-0.5 py-1 px-2 ${S.page === n.id ? 'text-accent' : 'text-txt-3'}" data-tour="bottom-nav-${n.id}" onclick="navigate('${n.id}')"><span>${n.icon}</span><span class="text-[9px]">${n.label}</span></button>`).join('')}
             </div>
             ${S.mobileNav ? `<div class="fixed inset-0 z-50 md:hidden mobile-nav-overlay-enter" onclick="S.mobileNav=false;render()">
                 <div class="absolute inset-0 bg-black/60"></div>
@@ -1501,6 +1678,10 @@
                 }
             }
             requestAnimationFrame(() => positionThemeTabIndicator(true));
+            if (document.fonts) {
+                document.fonts.ready.then(() => positionThemeTabIndicator(true));
+            }
+            if (S.page === 'subjects' && S.subjectViewMode === 'board') requestAnimationFrame(initBoardSortable);
         }
 
         function renderContent() {
@@ -1511,6 +1692,10 @@
             const contentEl = document.getElementById('app-content');
             if (contentEl) { contentEl.innerHTML = S.loading ? loadingSkeleton(4) : (pages[page] || renderDashboard)(); }
             requestAnimationFrame(() => positionThemeTabIndicator(true));
+            if (document.fonts) {
+                document.fonts.ready.then(() => positionThemeTabIndicator(true));
+            }
+            if (S.page === 'subjects' && S.subjectViewMode === 'board') requestAnimationFrame(initBoardSortable);
         }
 
         // ==========================================================
@@ -1630,13 +1815,208 @@
         window.skipOnboard = function() { S.onboardStep = 4; render(); };
         window.nextOnboard = function() { S.onboardStep++; render(); };
 
+        let dragState = null;
+
+        function initBoardSortable() {
+            const container = document.getElementById('board-container');
+            if (!container) return;
+            container.querySelectorAll('.board-col-header').forEach(header => {
+                header.addEventListener('pointerdown', onBoardDragStart);
+            });
+        }
+
+        function onBoardDragStart(e) {
+            e.preventDefault();
+            const col = e.currentTarget.closest('.board-col');
+            const container = document.getElementById('board-container');
+            if (!col || !container) return;
+
+            const rect = col.getBoundingClientRect();
+
+            // Placeholder holds the grid slot so siblings reflow naturally while we drag
+            const placeholder = document.createElement('div');
+            placeholder.className = 'board-col-placeholder';
+            placeholder.style.height = rect.height + 'px';
+            placeholder.style.visibility = 'hidden';
+            container.insertBefore(placeholder, col);
+
+            // Pull the dragged column completely out of grid flow
+            col.style.position = 'fixed';
+            col.style.top = rect.top + 'px';
+            col.style.left = rect.left + 'px';
+            col.style.width = rect.width + 'px';
+            col.style.margin = '0';
+            col.style.zIndex = 9999;
+            col.style.pointerEvents = 'none';
+            document.body.appendChild(col);
+            col.classList.add('dragging');
+
+            dragState = {
+                col, container, placeholder,
+                startX: e.clientX, startY: e.clientY,
+                originLeft: rect.left, originTop: rect.top,
+                pointerId: e.pointerId,
+                activeRow: null
+            };
+            document.addEventListener('pointermove', onBoardDragMove);
+            document.addEventListener('pointerup', onBoardDragEnd);
+        }
+
+        function getBoardRows(container) {
+            const children = Array.from(container.children); // siblings + placeholder (dragged col already lives in <body>)
+            const items = children.map(el => ({ el, rect: el.getBoundingClientRect() }));
+            items.sort((a, b) => a.rect.top - b.rect.top);
+            const rows = [];
+            const tolerance = 20; // px — items within this of each other's top count as the same row
+            for (const item of items) {
+                let row = rows.find(r => Math.abs(r.top - item.rect.top) < tolerance);
+                if (!row) { row = { top: item.rect.top, bottom: item.rect.bottom, items: [] }; rows.push(row); }
+                row.items.push(item);
+                row.bottom = Math.max(row.bottom, item.rect.bottom);
+            }
+            rows.forEach(r => r.items.sort((a, b) => a.rect.left - b.rect.left));
+            return rows;
+        }
+
+        const ROW_SWITCH_BUFFER = 20; // px of "dead zone" the pointer must cross before we switch rows — raise this if it's still twitchy, lower it if switching feels sluggish
+
+        function getBoardRows(container) {
+            const items = Array.from(container.children).map(el => ({ el, rect: el.getBoundingClientRect() }));
+            items.sort((a, b) => a.rect.top - b.rect.top);
+            const rows = [];
+            const tolerance = 20;
+            for (const item of items) {
+                let row = rows.find(r => Math.abs(r.top - item.rect.top) < tolerance);
+                if (!row) { row = { top: item.rect.top, bottom: item.rect.bottom, items: [] }; rows.push(row); }
+                row.items.push(item);
+                row.bottom = Math.max(row.bottom, item.rect.bottom);
+            }
+            rows.forEach(r => r.items.sort((a, b) => a.rect.left - b.rect.left));
+            return rows;
+        }
+
+        function pickActiveRow(container, pointerY, currentRow) {
+            const rows = getBoardRows(container);
+            if (!rows.length) return null;
+
+            if (currentRow) {
+                const stillInside = pointerY >= currentRow.top - ROW_SWITCH_BUFFER && pointerY <= currentRow.bottom + ROW_SWITCH_BUFFER;
+                if (stillInside) {
+                    // Keep using this row, just refresh its item positions (they may have shifted horizontally)
+                    return rows.find(r => Math.abs(r.top - currentRow.top) < 30) || currentRow;
+                }
+            }
+
+            let best = null, bestDist = Infinity;
+            for (const row of rows) {
+                const dist = Math.abs(pointerY - (row.top + row.bottom) / 2);
+                if (dist < bestDist) { bestDist = dist; best = row; }
+            }
+            return best;
+        }
+
+        function findDropTarget(container, pointerX, pointerY, dragStateRef) {
+            const row = pickActiveRow(container, pointerY, dragStateRef.activeRow);
+            if (!row) return null;
+            dragStateRef.activeRow = row;
+
+            for (const item of row.items) {
+                const cx = item.rect.left + item.rect.width / 2;
+                if (pointerX < cx) return { target: item.el, before: true };
+            }
+            return { target: row.items[row.items.length - 1].el, before: false };
+        }
+
+        function onBoardDragMove(e) {
+            if (!dragState) return;
+            const { container, placeholder, startX, startY, originLeft, originTop } = dragState;
+            const dx = e.clientX - startX;
+            const dy = e.clientY - startY;
+            dragState.col.style.left = (originLeft + dx) + 'px';
+            dragState.col.style.top = (originTop + dy) + 'px';
+
+            // Throttle reorder checks to once per frame so we're not fighting our own reflow mid-frame
+            if (dragState.rafPending) return;
+            dragState.rafPending = true;
+            const pointerX = e.clientX, pointerY = e.clientY;
+            requestAnimationFrame(() => {
+                if (!dragState) return;
+                dragState.rafPending = false;
+
+            const drop = findDropTarget(container, e.clientX, e.clientY, dragState);
+            if (!drop) return;
+
+                const currentIndex = Array.from(container.children).indexOf(placeholder);
+                const targetIndex = Array.from(container.children).indexOf(drop.target);
+                const desiredIndex = drop.before ? targetIndex : targetIndex + 1;
+
+                if (desiredIndex !== currentIndex && desiredIndex !== currentIndex + 1) {
+                    const beforeRects = new Map();
+                    Array.from(container.children).forEach(c => { if (c !== placeholder) beforeRects.set(c, c.getBoundingClientRect()); });
+
+                    if (drop.before) container.insertBefore(placeholder, drop.target);
+                    else container.insertBefore(placeholder, drop.target.nextSibling);
+
+                    Array.from(container.children).forEach(c => {
+                        if (c === placeholder) return;
+                        const before = beforeRects.get(c);
+                        if (!before) return;
+                        const after = c.getBoundingClientRect();
+                        const deltaX = before.left - after.left;
+                        const deltaY = before.top - after.top;
+                        if (deltaX || deltaY) {
+                            c.style.transition = 'none';
+                            c.style.transform = `translate(${deltaX}px, ${deltaY}px)`;
+                            requestAnimationFrame(() => {
+                                c.style.transition = 'transform 0.25s cubic-bezier(0.22, 1, 0.36, 1)';
+                                c.style.transform = '';
+                            });
+                        }
+                    });
+                }
+            });
+        }
+
+        function onBoardDragEnd(e) {
+            if (!dragState) return;
+            const { col, container, placeholder } = dragState;
+
+            container.insertBefore(col, placeholder);
+            container.removeChild(placeholder);
+
+            col.style.position = '';
+            col.style.top = '';
+            col.style.left = '';
+            col.style.width = '';
+            col.style.margin = '';
+            col.style.zIndex = '';
+            col.style.pointerEvents = '';
+            col.classList.remove('dragging');
+
+            document.removeEventListener('pointermove', onBoardDragMove);
+            document.removeEventListener('pointerup', onBoardDragEnd);
+
+            const newOrder = Array.from(container.querySelectorAll('.board-col')).map(c => c.dataset.subjectId);
+            saveSubjectOrder(newOrder);
+            dragState = null;
+        }
+
+        window.setSubjectViewMode = function(mode) {
+            S.subjectViewMode = mode;
+            localStorage.setItem('sq_subject_view', mode);
+            renderContent();
+            if (mode === 'board') requestAnimationFrame(initBoardSortable);
+        };
+
         // ============================================================
         // SUBJECT: ADD / EDIT / DELETE (NEW EDIT & DELETE FUNCTIONS)
         // ============================================================
         window.addSubject = function() {
+            const defaultColor = BOARD_COLORS[Math.floor(Math.random() * BOARD_COLORS.length)];
             showModal('Add Subject', `<div class="space-y-3">
                 <div><label>Name</label><input id="modal-name" placeholder="Physics"></div>
-                <div><label>Code</label><input id="modal-code" placeholder="PHYS"></div>
+                <div><label>Abbreviation</label><input id="modal-code" placeholder="PHY"></div>
+                <div><label>Color</label><input id="modal-color" type="color" value="${defaultColor}"></div>
                 <div><label>Description</label><textarea id="modal-desc" placeholder="Optional description..."></textarea></div>
                 <button class="btn btn-accent w-full" onclick="saveSubject()">Save</button>
             </div>`);
@@ -1645,9 +2025,10 @@
             const name = document.getElementById('modal-name').value.trim();
             const code = document.getElementById('modal-code').value.trim();
             const desc = document.getElementById('modal-desc').value.trim();
+            const color = document.getElementById('modal-color').value;
             if (!name) { toast('Name is required', 'err'); return; }
             try {
-                const s = await db.insert('subjects', { user_id: S.user.id, name, code: code || null, description: desc || null });
+                const s = await db.insert('subjects', { user_id: S.user.id, name, code: code || null, description: desc || null, color });
                 S.subjects.push(s);
                 closeModal(); render();
             } catch(e) { toast('Failed to save subject', 'err'); }
@@ -1659,7 +2040,8 @@
             if (!s) return;
             showModal('Edit Subject', `<div class="space-y-3">
                 <div><label>Name</label><input id="modal-name" value="${escAttr(s.name)}"></div>
-                <div><label>Code</label><input id="modal-code" value="${escAttr(s.code || '')}"></div>
+                <div><label>Abbreviation</label><input id="modal-code" value="${escAttr(s.code || '')}"></div>
+                <div><label>Color</label><input id="modal-color" type="color" value="${subjectColor(s)}"></div>
                 <div><label>Description</label><textarea id="modal-desc" placeholder="Optional description...">${escHtml(s.description || '')}</textarea></div>
                 <button class="btn btn-accent w-full" onclick="updateSubject('${id}')">Save Changes</button>
             </div>`);
@@ -1668,9 +2050,10 @@
             const name = document.getElementById('modal-name').value.trim();
             const code = document.getElementById('modal-code').value.trim();
             const desc = document.getElementById('modal-desc').value.trim();
+            const color = document.getElementById('modal-color').value;
             if (!name) { toast('Name is required', 'err'); return; }
             try {
-                const updated = await db.update('subjects', id, { name, code: code || null, description: desc || null });
+                const updated = await db.update('subjects', id, { name, code: code || null, description: desc || null, color });
                 const idx = S.subjects.findIndex(x => x.id === id);
                 S.subjects[idx] = updated;
                 closeModal(); render();
@@ -2154,7 +2537,7 @@
         window.addReward = function() {
             showModal('Add Reward', `<div class="space-y-3">
                 <div><label>Name</label><input id="modal-name" placeholder="Movie Night"></div>
-                <div><label>XP Cost</label><input id="modal-cost" type="number" value="500"></div>
+                <div><label>XP Cost</label><input id="modal-cost" type="number" value="500" oninput="this.value = Math.max(0, parseInt(this.value) || 0)"></div>
                 <div><label>Description</label><textarea id="modal-desc"></textarea></div>
                 <button class="btn btn-accent w-full" onclick="saveReward()">Save</button>
             </div>`);
@@ -2175,7 +2558,7 @@
             if (!r) return;
             showModal('Edit Reward', `<div class="space-y-3">
                 <div><label>Name</label><input id="modal-name" value="${escAttr(r.name)}"></div>
-                <div><label>XP Cost</label><input id="modal-cost" type="number" value="${r.xp_cost}"></div>
+                <div><label>XP Cost</label><input id="modal-cost" type="number" value="${r.xp_cost}" oninput="this.value = Math.max(0, parseInt(this.value) || 0)"></div>
                 <div><label>Description</label><textarea id="modal-desc">${escHtml(r.description || '')}</textarea></div>
                 <div class="flex items-center gap-2 pt-1">
                     <input type="checkbox" id="modal-active" class="modal-checkbox" ${r.active ? 'checked' : ''}>
@@ -2209,6 +2592,9 @@
                 S.redemptions.push(rd);
                 const xpTrans = await db.insert('xp_transactions', { user_id: S.user.id, amount: -r.xp_cost, source_type: 'reward', source_id: id, description: `Redeemed: ${r.name}` });
                 S.xpTransactions.push(xpTrans);
+                const updated = await db.update('rewards', id, { active: false });
+                const idx = S.rewards.findIndex(x => x.id === id);
+                S.rewards[idx] = updated;
                 render();
                 toast('Reward redeemed!', 'ok');
             } catch(e) { toast('Failed to redeem', 'err'); }
