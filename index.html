@@ -345,9 +345,28 @@
 
         let _navWheelLock = false;
         let _themeTabWheelLock = false;
+        let _tourWheelLock = false;
 
         document.addEventListener('wheel', function(e) {
-            if (S.tourActive) return;
+            // If the tour is active, scroll advances to the next step
+            if (S.tourActive) {
+                e.preventDefault();
+                if (_tourWheelLock) return;
+                
+                // Only trigger on actual scroll attempts, not tiny movements
+                if (Math.abs(e.deltaY) < 4) return;
+                
+                _tourWheelLock = true;
+                const isLast = S.tourStepIndex === TOUR_STEPS.length - 1;
+                if (isLast) {
+                    endTour();
+                } else {
+                    goToTourStep(S.tourStepIndex + 1);
+                }
+                setTimeout(() => { _tourWheelLock = false; }, 350); // Lock to prevent skipping multiple steps at once
+                return;
+            }
+
             if (Math.abs(e.deltaY) < 4) return;
 
             const navEl = e.target.closest('#sidebar-nav');
