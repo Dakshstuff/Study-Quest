@@ -184,9 +184,16 @@
         .board-col { border-radius: 10px; background: var(--c-surface); border: 1px solid var(--c-border); overflow: hidden; touch-action: none; }
         .board-col.dragging { box-shadow: 0 20px 40px rgba(0,0,0,0.4); cursor: grabbing; }
         .board-col-header { padding: 10px 12px; font-size: 12px; font-weight: 600; cursor: grab; user-select: none; }
-        .board-col-body { padding: 10px; display: flex; flex-direction: column; gap: 8px; min-height: 48px; }
-        .board-task { border-radius: 8px; padding: 8px 10px; background: var(--c-surface-2); border: 1px solid var(--c-border); }
-        .board-add-item { font-size: 12px; color: var(--c-txt-3); padding: 8px 10px; cursor: pointer; border-radius: 6px; display: flex; align-items: center; gap: 6px; }
+        .board-col-body { padding: 10px; display: flex; flex-direction: column; gap: 8px; min-height: 48px; max-height: 240px; overflow-y: auto; touch-action: pan-y; transition: box-shadow 0.25s ease; }
+        .board-col-body.has-scroll {
+            /* Subtle inset shadow fixed to the bottom edge of the scroll container */
+            box-shadow: inset 0 -10px 12px -10px rgba(0, 0, 0, 0.45);
+        }
+        .board-col-body::-webkit-scrollbar { width: 4px; }
+        .board-col-body::-webkit-scrollbar-track { background: transparent; }
+        .board-col-body::-webkit-scrollbar-thumb { background: var(--c-border); border-radius: 2px; }
+        .board-col-body::-webkit-scrollbar-thumb:hover { background: var(--c-border-2); }
+        .board-add-item { font-size: 12px; color: var(--c-txt-3); padding: 8px 12px; cursor: pointer; border-radius: 6px; display: flex; align-items: center; gap: 6px; margin: 0 10px 10px; }
         .board-add-item:hover { color: var(--c-txt); background: var(--c-surface-2); }
         .view-toggle-btn { padding: 6px 12px; font-size: 12px; font-weight: 500; border: none; background: transparent; color: var(--c-txt-3); cursor: pointer; transition: all 0.15s; }
         .view-toggle-btn.active { background: var(--c-accent-dim); color: var(--c-accent); }
@@ -234,6 +241,8 @@
             supabase: null, user: null, session: null, profile: null,
             subjects: [], tasks: [], habits: [], habitCompletions: [], resources: [], rewards: [], redemptions: [], xpTransactions: [],
             page: 'dashboard', pageParam: null, loading: true, authMode: 'login', authError: '', onboardStep: 0,
+            authSuggestSignup: false, pendingAuthEmail: '',
+            passwordRecovery: false, newPasswordError: '',
             mobileNav: false, 
             taskFilter: { subject: 'all', status: 'all', priority: 'all' }, 
             taskSort: 'due_date', taskSearch: '', 
@@ -925,13 +934,14 @@
             const done = task.status === 'DONE';
             return `<div class="board-task ${done ? 'opacity-50' : ''}">
                 <div class="flex items-center justify-between gap-2">
-                    <span class="text-xs font-medium ${done ? 'line-through text-txt-3' : ''} truncate">${escHtml(task.title)}</span>
+                    <div class="flex items-center gap-2 min-w-0">
+                        <div class="task-check ${done ? 'done' : ''} flex-shrink-0" onclick="toggleTask('${task.id}')">
+                            ${done ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--c-bg)" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
+                        </div>
+                        <span class="text-xs font-medium ${done ? 'line-through text-txt-3' : 'text-txt'} truncate">${escHtml(task.title)}</span>
+                    </div>
                     <button class="btn btn-ghost btn-sm flex-shrink-0" onclick="editTask('${task.id}')">${IC.edit}</button>
                 </div>
-                <label class="flex items-center gap-1.5 mt-1.5 cursor-pointer">
-                    <input type="checkbox" class="modal-checkbox" ${done ? 'checked' : ''} onchange="toggleTask('${task.id}')">
-                    <span class="text-[10px] text-txt-3">Done</span>
-                </label>
             </div>`;
         }
 
@@ -947,8 +957,8 @@
                 <div class="board-col-body">
                     ${pending.map(t => boardTaskCard(t)).join('')}
                     ${done.map(t => boardTaskCard(t)).join('')}
-                    <div class="board-add-item" onclick="addTask('${subj.id}')">${IC.plus} New item</div>
                 </div>
+                <div class="board-add-item" onclick="addTask('${subj.id}')">${IC.plus} New item</div>
             </div>`;
         }
 
@@ -1055,6 +1065,42 @@
             `, true);
         }
 
+        function renderNewPassword() {
+            return `<div class="min-h-screen flex items-center justify-center p-6 fade-in">
+                <div class="w-full max-w-sm">
+                    <div class="text-center mb-8">
+                        <div class="text-xs font-semibold tracking-[0.3em] uppercase text-txt-3 mb-2">STUDY</div>
+                        <div class="text-lg font-medium">Set a New Password</div>
+                        <div class="text-xs text-txt-3 mt-1">Choose a new password for your account</div>
+                    </div>
+                    <div class="bg-surface border border-border rounded-lg p-5 space-y-4">
+                        <div><label>New Password</label><input id="new-pass" type="password" placeholder="Min 6 characters"></div>
+                        <div><label>Confirm Password</label><input id="new-pass-confirm" type="password" placeholder="Retype password"></div>
+                        ${S.newPasswordError ? `<div class="text-xs text-danger">${S.newPasswordError}</div>` : ''}
+                        <button class="btn btn-accent w-full" onclick="handleSetNewPassword()">Update Password</button>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        window.handleSetNewPassword = async function() {
+            S.newPasswordError = '';
+            const pass = document.getElementById('new-pass')?.value;
+            const confirm = document.getElementById('new-pass-confirm')?.value;
+            if (!pass || pass.length < 6) { S.newPasswordError = 'Password must be at least 6 characters.'; render(); return; }
+            if (pass !== confirm) { S.newPasswordError = 'Passwords do not match.'; render(); return; }
+            try {
+                const { error } = await S.supabase.auth.updateUser({ password: pass });
+                if (error) throw error;
+                S.passwordRecovery = false;
+                history.replaceState(null, '', window.location.pathname + window.location.search);
+                toast('Password updated! You are now logged in.', 'ok');
+                await loadAllData();
+                if (S.subjects.length || S.tasks.length || S.habits.length) S.onboardStep = 4;
+                render();
+            } catch(e) { S.newPasswordError = e.message || 'Failed to update password.'; render(); }
+        };
+
         function renderAuth() {
             const isLogin = S.authMode === 'login';
             const isReset = S.authMode === 'reset';
@@ -1069,14 +1115,15 @@
                         <div><label>Email</label><input id="auth-email" type="email" placeholder="you@example.com"></div>
                         ${!isReset ? `<div><label>Password</label><input id="auth-pass" type="password" placeholder="Min 6 characters"></div>` : ''}
                         ${S.authError ? `<div class="text-xs text-danger">${S.authError}</div>` : ''}
-                        <button class="btn btn-accent w-full" onclick="handleAuth()">${isReset ? 'Send Reset Link' : isLogin ? 'Log In' : 'Sign Up'}</button>
+                        ${S.authSuggestSignup ? `<button class="btn btn-accent w-full" onclick="goToSignupFromLogin()">Create an account instead</button>` : ''}
+                        <button class="btn ${S.authSuggestSignup ? 'btn-ghost' : 'btn-accent'} w-full" onclick="handleAuth()">${isReset ? 'Send Reset Link' : isLogin ? 'Log In' : 'Sign Up'}</button>
                     </div>
                     <div class="mt-4 text-center text-xs text-txt-3">
-                        ${isReset ? `<button class="hover:text-txt transition-colors" onclick="S.authMode='login';S.authError='';render()">Back to login</button>`
-                        : isLogin ? `<button class="hover:text-txt transition-colors" onclick="S.authMode='signup';S.authError='';render()">Create account</button>
+                        ${isReset ? `<button class="hover:text-txt transition-colors" onclick="S.authMode='login';S.authError='';S.authSuggestSignup=false;render()">Back to login</button>`
+                        : isLogin ? `<button class="hover:text-txt transition-colors" onclick="S.authMode='signup';S.authError='';S.authSuggestSignup=false;render()">Create account</button>
                             <span class="mx-2">·</span>
-                            <button class="hover:text-txt transition-colors" onclick="S.authMode='reset';S.authError='';render()">Forgot password?</button>`
-                        : `<button class="hover:text-txt transition-colors" onclick="S.authMode='login';S.authError='';render()">Already have an account</button>`}
+                            <button class="hover:text-txt transition-colors" onclick="S.authMode='reset';S.authError='';S.authSuggestSignup=false;render()">Forgot password?</button>`
+                        : `<button class="hover:text-txt transition-colors" onclick="S.authMode='login';S.authError='';S.authSuggestSignup=false;render()">Already have an account</button>`}
                     </div>
                 </div>
             </div>`;
@@ -1237,7 +1284,7 @@
                         <button class="btn btn-accent btn-sm spring-btn" data-tour="add-subject-btn" onclick="addSubject()">${IC.plus} Add Subject</button>
                     </div>
                 </div>
-                ${mode === 'board' ? renderSubjectsBoard() : (S.subjects.length ? `<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 stagger w-full">${S.subjects.map(s => subjectCard(s)).join('')}</div>` : emptyState('NO SUBJECTS', 'Create your first subject to organize your studies.'))}
+                ${mode === 'board' ? renderSubjectsBoard() : (S.subjects.length ? `<div class="max-h-[calc(100vh-220px)] overflow-y-auto pr-1"><div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 stagger w-full pb-4">${orderedSubjects().map(s => subjectCard(s)).join('')}</div></div>` : emptyState('NO SUBJECTS', 'Create your first subject to organize your studies.'))}
             </div>`;
         }
 
@@ -1657,6 +1704,7 @@
             let oldY = 0, oldH = 0; let isFirstLoad = true;
             if (oldActiveItem) { oldY = oldActiveItem.offsetTop; oldH = oldActiveItem.offsetHeight; isFirstLoad = false; }
             if (!localStorage.getItem('sb_url') || !localStorage.getItem('sb_key')) { app.innerHTML = renderSetup(); }
+            else if (S.passwordRecovery) { app.innerHTML = renderNewPassword(); }
             else if (!S.session) { app.innerHTML = renderAuth(); }
             else if (S.onboardStep < 4 && S.subjects.length === 0 && S.tasks.length === 0 && S.habits.length === 0) { app.innerHTML = renderOnboarding(); }
             else { app.innerHTML = renderApp(); maybeStartTour(); }
@@ -1752,6 +1800,15 @@
 
         window.showSchemaModal = showSchemaModal;
 
+        window.goToSignupFromLogin = function() {
+            S.authMode = 'signup';
+            S.authError = '';
+            S.authSuggestSignup = false;
+            render();
+            const emailInput = document.getElementById('auth-email');
+            if (emailInput) emailInput.value = S.pendingAuthEmail;
+        };
+
         window.handleAuth = async function() {
             S.authError = '';
             const email = document.getElementById('auth-email')?.value.trim();
@@ -1760,7 +1817,6 @@
             if (!email) { S.authError = 'Email required.'; render(); return; }
             try {
                 if (S.authMode === 'reset') {
-                    if (!pass) { S.authError = 'Password required.'; render(); return; }
                     const { data, error } = await S.supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.href });
                     if (error) throw error;
                     toast('Password reset link sent! Check your email.', 'info');
@@ -1775,10 +1831,23 @@
                 if (!pass) { S.authError = 'Password required.'; render(); return; }
                 const data = await db.signIn(email, pass);
                 S.user = data.user; S.session = data.session;
+                S.authSuggestSignup = false;
                 await loadAllData();
                 if (S.subjects.length || S.tasks.length || S.habits.length) S.onboardStep = 4;
                 render();
-            } catch(e) { S.authError = e.message || 'Authentication failed.'; render(); }
+            } catch(e) {
+                const msg = e.message || 'Authentication failed.';
+                const looksUnregistered = S.authMode === 'login' && /invalid login credentials/i.test(msg);
+                if (looksUnregistered) {
+                    S.authError = "We couldn't find an account with that email and password.";
+                    S.authSuggestSignup = true;
+                    S.pendingAuthEmail = email;
+                } else {
+                    S.authError = msg;
+                    S.authSuggestSignup = false;
+                }
+                render();
+            }
         };
 
         window.handleSignOut = async function() {
@@ -1822,6 +1891,15 @@
             if (!container) return;
             container.querySelectorAll('.board-col-header').forEach(header => {
                 header.addEventListener('pointerdown', onBoardDragStart);
+            });
+            
+            // Check for scrollable content and toggle the shadow class
+            container.querySelectorAll('.board-col-body').forEach(body => {
+                if (body.scrollHeight > body.clientHeight) {
+                    body.classList.add('has-scroll');
+                } else {
+                    body.classList.remove('has-scroll');
+                }
             });
         }
 
@@ -2147,7 +2225,7 @@
                 <div><label>Due Date</label><input id="modal-due" type="date" value="${t.due_date || ''}"></div>
                 <div class="grid grid-cols-2 gap-2">
                     <div><label>Priority</label><select id="modal-prio">${PRIORITIES.map(p => `<option value="${p}" ${p === t.priority ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
-                    <div><label>XP</label><input id="modal-xp" type="range" value="${t.xp_reward}" min="0" max="500" oninput="this.value = Math.max(0, Math.min(500, this.value))"></div>
+                    <div><label>XP</label><input id="modal-xp" type="number" value="${t.xp_reward}" min="0" max="500" oninput="this.value = Math.max(0, Math.min(500, this.value))"></div>
                 </div>
                 <div><label>Status</label><select id="modal-status">${STATUSES.map(s => `<option value="${s}" ${s === t.status ? 'selected' : ''}>${statusLabel(s)}</option>`).join('')}</select></div>
                 <div><label>Description</label><textarea id="modal-desc" placeholder="Optional description...">${escHtml(t.description || '')}</textarea></div>
@@ -2649,6 +2727,14 @@
             localStorage.setItem('sb_key', SUPABASE_ANON_KEY);
             try {
                 initSupabase(SUPABASE_URL, SUPABASE_ANON_KEY);
+                S.supabase.auth.onAuthStateChange((event, session) => {
+                    if (event === 'PASSWORD_RECOVERY') {
+                        S.passwordRecovery = true;
+                        S.session = session;
+                        S.user = session?.user || null;
+                        render();
+                    }
+                });
                 const session = await db.getSession();
                 if (session) {
                     S.user = session.user;
