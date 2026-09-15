@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Study Quest · Group Sessions</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230B0C07'/%3E%3Ctext x='16' y='22' font-size='15' font-weight='700' fill='%23FFFBF4' text-anchor='middle'%3ESQ%3C/text%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Playfair+Display:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="Assets/icon.js"></script>
+<script>
+tailwind.config = { theme: { extend: { colors: {
+  accent:'var(--c-accent)','accent-dim':'var(--c-accent-dim)','accent-hover':'var(--c-accent-hover)',
+  surface:'var(--c-surface)','surface-2':'var(--c-surface-2)','surface-3':'var(--c-surface-3)',
+  border:'var(--c-border)','border-2':'var(--c-border-2)','border-3':'var(--c-border-3)',
+  txt:'var(--c-txt)','txt-2':'var(--c-txt-2)','txt-3':'var(--c-txt-3)',
+  bg:'var(--c-bg)',danger:'var(--c-danger)',warn:'var(--c-warn)',ok:'var(--c-ok)'
+}, fontFamily: { sans: ['Space Grotesk','system-ui','sans-serif'], serif: ['Playfair Display','serif'] } } } }
+
+function hexToRgb(hex) {
+  if (!hex || hex[0] !== '#') return '0, 0, 0';
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  return `${r}, ${g}, ${b}`;
+}
+function applyTheme(theme) {
+  const root = document.documentElement.style;
+  root.setProperty('--c-bg', theme.bg);
+  root.setProperty('--c-surface', theme.surface);
+  root.setProperty('--c-surface-2', theme['surface-2']);
+  root.setProperty('--c-surface-3', theme['surface-2']);
+  root.setProperty('--c-txt', theme.txt);
+  root.setProperty('--c-txt-2', theme.txt2);
+  root.setProperty('--c-txt-3', theme.txt3);
+  root.setProperty('--c-border', theme.border);
+  root.setProperty('--c-border-2', theme['border-2']);
+  root.setProperty('--c-border-3', theme['border-2']);
+  root.setProperty('--c-accent', theme.accent);
+  const aRgb = hexToRgb(theme.accent);
+  root.setProperty('--c-accent-dim', `rgba(${aRgb}, 0.12)`);
+  root.setProperty('--c-accent-hover', `rgba(${aRgb}, 0.22)`);
+  updateFavicon(theme.bg, theme.txt);
+}
+const THEMES = {
+  'Keisha': { name:'Keisha', bg:'#FFF6F5', surface:'#FFEAEA', 'surface-2':'#FBD9DC', txt:'#2B1418', txt2:'#7A4A55', txt3:'#B98E97', border:'#F0D3D6', 'border-2':'#E0B3B9', accent:'#D1266F' },
+  'cheesecake': { name:'cheesecake', bg:'#FDF6E3', surface:'#F7EAC9', 'surface-2':'#F0DBA8', txt:'#4A3820', txt2:'#7A5C34', txt3:'#B49A6E', border:'#DEC28D', 'border-2':'#CBA96D', accent:'#C1443E' },
+  'seafoam': { name:'seafoam', bg:'#F1FAF6', surface:'#FFFFFF', 'surface-2':'#DFF3E8', txt:'#0F2E22', txt2:'#3E6B54', txt3:'#82A896', border:'#C7E8D7', 'border-2':'#A9D6BF', accent:'#E8734A' },
+  'porcelain': { name:'porcelain', bg:'#F7F8FA', surface:'#FFFFFF', 'surface-2':'#EAEEF3', txt:'#14171F', txt2:'#3E4657', txt3:'#8992A3', border:'#DDE2EA', 'border-2':'#C3CBD7', accent:'#178C82' },
+  'wisteria': { name:'wisteria', bg:'#F6F3FB', surface:'#FFFFFF', 'surface-2':'#EBE4F5', txt:'#241B33', txt2:'#5B4A73', txt3:'#9683AD', border:'#DCCFEA', 'border-2':'#C3AEDA', accent:'#8B5CF6' },
+  'pale nimbus': { name:'pale nimbus', bg:'#EEF2F7', surface:'#FFFFFF', 'surface-2':'#E4E9F0', txt:'#1A202C', txt2:'#46536B', txt3:'#7C8AA0', border:'#C7D0DC', 'border-2':'#A7B3C4', accent:'#3B6FE0' },
+  'claude': { name:'claude', bg:'#262624', surface:'#30302E', 'surface-2':'#3A3A38', txt:'#EEEEEC', txt2:'#C2C0B6', txt3:'#8C8A80', border:'#454440', 'border-2':'#5C5A54', accent:'#D97757' },
+  'olivia': { name:'olivia', bg:'#1C1C1C', surface:'#2A2A2A', 'surface-2':'#3A3A3A', txt:'#F5F5F5', txt2:'#E0BFBF', txt3:'#888888', border:'#444444', 'border-2':'#555555', accent:'#FF69B4' },
+  'miami nights': { name:'miami nights', bg:'#17151F', surface:'#1F1B29', 'surface-2':'#292233', txt:'#FBF7FF', txt2:'#4DD8E8', txt3:'#7A7290', border:'#3A3350', 'border-2':'#5C4E78', accent:'#FF3EA5' },
+  'velvet': { name:'velvet', bg:'#170D0F', surface:'#241417', 'surface-2':'#301A1F', txt:'#F7EAEA', txt2:'#D1A0A8', txt3:'#8A5F66', border:'#442027', 'border-2':'#66303B', accent:'#E23B4D' },
+  'obsidian ember': { name:'obsidian ember', bg:'#0D0A0A', surface:'#1A1212', 'surface-2':'#241816', txt:'#FCEEE7', txt2:'#D9A98F', txt3:'#8A5F4F', border:'#3D2620', 'border-2':'#5C392E', accent:'#FF5E3A' },
+  'alduin': { name:'alduin', bg:'#0B0C07', surface:'#1C1D15', 'surface-2':'#262819', txt:'#FFFBF4', txt2:'#C9BFA8', txt3:'#756F5A', border:'#4A473A', 'border-2':'#6B6754', accent:'#D9A653' },
+  'abyss': { name:'abyss', bg:'#05080F', surface:'#0B121F', 'surface-2':'#101B2E', txt:'#E8F0FF', txt2:'#9FB6D9', txt3:'#5A7599', border:'#1C2E4A', 'border-2':'#2C4870', accent:'#3FD1E0' },
+  'terminal': { name:'terminal', bg:'#000000', surface:'#0A0F0A', 'surface-2':'#10190F', txt:'#33FF66', txt2:'#22CC55', txt3:'#1F7A3D', border:'#0D3D1E', 'border-2':'#2A9950', accent:'#00FFC2' },
+};
+try {
+  const t = localStorage.getItem('sq_theme');
+  if (t === 'custom') {
+    const custom = JSON.parse(localStorage.getItem('sq_custom_theme') || 'null');
+    if (custom) applyTheme(custom);
+  } else if (t && THEMES[t]) {
+    applyTheme(THEMES[t]);
+  }
+} catch(e) { console.warn('Theme inheritance skipped:', e); }
+</script>
+<style>
+:root{
+  --c-bg:#0B0C07; --c-surface:#1C1D15; --c-surface-2:#262819; --c-surface-3:#2a2c20;
+  --c-border:#4A473A; --c-border-2:#6B6754; --c-border-3:#807d6e;
+  --c-txt:#FFFBF4; --c-txt-2:#C9BFA8; --c-txt-3:#756F5A;
+  --c-accent:#D9A653;
+  --c-accent-dim:rgba(217,166,83,0.12); --c-accent-hover:rgba(217,166,83,0.22);
+  --c-danger:#EF4444; --c-warn:#F59E0B; --c-ok:#10B981;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Space Grotesk',system-ui,sans-serif;background:var(--c-bg);color:var(--c-txt);overflow-x:hidden}
+.tabular{font-variant-numeric:tabular-nums}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--c-bg)}
+::-webkit-scrollbar-thumb{background:var(--c-border);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--c-border-2)}
+.fade-in{animation:fadeIn .25s ease-out forwards}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.slide-up{animation:slideUp .3s ease-out forwards}
+@keyframes slideUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.stagger>*{opacity:0;animation:slideUp .3s ease-out forwards}
+.stagger>*:nth-child(1){animation-delay:.03s}
+.stagger>*:nth-child(2){animation-delay:.06s}
+.stagger>*:nth-child(3){animation-delay:.09s}
+.stagger>*:nth-child(4){animation-delay:.12s}
+.stagger>*:nth-child(5){animation-delay:.15s}
+.stagger>*:nth-child(6){animation-delay:.18s}
+.stagger>*:nth-child(7){animation-delay:.21s}
+.stagger>*:nth-child(8){animation-delay:.24s}
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:100;display:flex;align-items:center;justify-content:center;animation:fadeIn .15s ease-out}
+.modal-box{background:var(--c-surface);border:1px solid var(--c-border-2);border-radius:12px;max-width:480px;width:90vw;max-height:85vh;overflow-y:auto;animation:slideUp .2s ease-out}
+.toast{position:fixed;bottom:24px;right:24px;z-index:200;padding:10px 16px;border-radius:8px;font-size:13px;font-weight:500;animation:toastIn .3s ease-out,toastOut .3s ease-in 2.7s forwards;pointer-events:none}
+.toast-ok{background:#10B981;color:#000}
+.toast-err{background:#EF4444;color:#fff}
+.toast-info{background:#D9A653;color:#11120D}
+@keyframes toastIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+@keyframes toastOut{from{opacity:1}to{opacity:0}}
+input,select,textarea{background:var(--c-surface);border:1px solid var(--c-border);border-radius:6px;padding:12px 16px!important;color:var(--c-txt);font-size:13px;font-family:inherit;outline:none;transition:border-color .15s;width:100%;box-sizing:border-box}
+input:focus,select:focus,textarea:focus{border-color:var(--c-accent)}
+input::placeholder,textarea::placeholder{color:var(--c-txt-3)}
+select option{background:var(--c-surface)!important;color:var(--c-txt)!important}
+label{display:block;font-size:12px;font-weight:500;color:var(--c-txt-2);margin-bottom:4px}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:6px;font-size:13px;font-weight:500;cursor:pointer;transition:all .15s;border:none;outline:none}
+.btn-accent{background:var(--c-accent);color:var(--c-bg)}
+.btn-accent:hover{opacity:.9}
+.btn-ghost{background:transparent;color:var(--c-txt-2);border:1px solid var(--c-border)}
+.btn-ghost:hover{color:var(--c-txt);border-color:var(--c-border-3)}
+.btn-danger{background:rgba(239,68,68,.12);color:#EF4444;border:1px solid rgba(239,68,68,.2)}
+.btn-danger:hover{background:rgba(239,68,68,.2)}
+.btn-sm{padding:5px 10px;font-size:12px}
+.modal-checkbox{appearance:none;-webkit-appearance:none;width:16px;height:16px;border-radius:4px;border:1.5px solid var(--c-border-2);background:transparent;cursor:pointer;position:relative;transition:all .2s;flex-shrink:0}
+.modal-checkbox:hover{border-color:var(--c-accent)}
+.modal-checkbox:checked{background:var(--c-accent);border-color:var(--c-accent)}
+.modal-checkbox:checked::after{content:'';position:absolute;left:4px;top:1px;width:4px;height:8px;border:solid var(--c-bg);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.video-tile{position:relative;background:var(--c-surface-2);border:1px solid var(--c-border);border-radius:8px;overflow:hidden;aspect-ratio:16/9;display:flex;align-items:center;justify-content:center}
+.video-tile.speaking{border-color:var(--c-accent);box-shadow:0 0 0 2px var(--c-accent-dim)}
+.video-tile video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.video-tile .tile-name{position:absolute;bottom:6px;left:8px;font-size:11px;padding:3px 7px;background:rgba(0,0,0,.6);border-radius:4px;color:#fff;display:flex;align-items:center;gap:4px}
+.video-tile .tile-mic-icon{display:flex;align-items:center}
+.video-tile.spotlight{aspect-ratio:16/9;flex:1;min-height:300px}
+.spring-btn{transform-origin:center;will-change:transform;touch-action:manipulation}
+.pulse{animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.dot-ok{background:#10B981}.dot-warn{background:#F59E0B}.dot-muted{background:#6B6754}
+input[type=number]{-moz-appearance:textfield}
+input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.range-input{padding:0!important;background:transparent!important;border:none!important;height:auto!important}
+</style>
+</head>
+<body class="bg-bg text-txt min-h-screen">
+<div id="app"></div>
+<div id="modal-root"></div>
+<div id="toast-root"></div>
+
+<script>
+// ==========================================================
+// CONFIG
+// ==========================================================
+const SUPABASE_URL = 'https://tyhnjnwuyohnckjcnytq.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_UP6dXaTOP6cecaeiZKKHqw_ejNIDaNC';
+const XP_PER_HOUR = 360;
+const ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
+
+const S = {
+  supabase: null, user: null, session: null, profile: null,
+  loading: true, authMode: 'login', authError: '',
+  page: 'lobby', // lobby | room
+  currentRoomId: null,
+  rooms: [],
+  xpTransactions: [],
+  // Room state
+  roomChannel: null,
+  participants: {}, // peerId -> {userId, displayName, peerId, isHost, level}
+  myPeerId: null,
+  localStream: null,
+  audioEnabled: true,
+  videoEnabled: true,
+  screenStream: null,
+  peerConnections: {}, // peerId -> RTCPeerConnection
+  remoteStreams: {}, // peerId -> MediaStream
+  spotlightPeerId: null,
+  // Timer state
+  timer: {
+    mode: 'stopwatch', // 'countdown' | 'stopwatch'
+    durationSeconds: 0, // for countdown
+    endAt: null, // ISO timestamp when countdown hits 0 (for countdown), or startedAt for stopwatch
+    running: false,
+    startedAt: null, // when current run started
+    accumulatedSeconds: 0, // for stopwatch when paused
+    lastHostId: null,
+  },
+  // Chat
+  messages: [],
+  // Session tracking for XP
+  sessionJoinedAt: null,
+  sessionDurationSeconds: 0,
+};
+
+// ==========================================================
+// SUPABASE LAYER
+// ==========================================================
+function initSupabase() {
+  S.supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    realtime: { params: { eventsPerSecond: 20 } }
+  });
+}
+const db = {
+  async signUp(email, password, displayName) {
+    const { data, error } = await S.supabase.auth.signUp({ email, password, options: { data: { display_name: displayName } } });
+    if (error) throw error; return data;
+  },
+  async signIn(email, password) {
+    const { data, error } = await S.supabase.auth.signInWithPassword({ email, password });
+    if (error) throw error; return data;
+  },
+  async signOut() { await S.supabase.auth.signOut(); },
+  async getSession() { const { data: { session } } = await S.supabase.auth.getSession(); return session; },
+  async getProfile() {
+    const { data, error } = await S.supabase.from('profiles').select('*').eq('id', S.user.id).single();
+    if (error && error.code !== 'PGRST116') throw error;
+    return data;
+  },
+  async updateProfile(displayName) {
+    const { data, error } = await S.supabase.from('profiles').upsert({ id: S.user.id, display_name: displayName, email: S.user.email, updated_at: new Date().toISOString() }).select().single();
+    if (error) throw error; return data;
+  },
+  async getRooms() {
+    const { data, error } = await S.supabase.from('study_rooms').select('*').in('status', ['open','invite','started']).order('created_at', { ascending: false });
+    if (error) throw error; return data || [];
+  },
+  async createRoom(name, subject, status) {
+    const { data, error } = await S.supabase.from('study_rooms').insert({ name, subject, status, host_id: S.user.id }).select().single();
+    if (error) throw error; return data;
+  },
+  async endRoom(roomId) {
+    const { error } = await S.supabase.from('study_rooms').update({ status: 'ended', ended_at: new Date().toISOString() }).eq('id', roomId);
+    if (error) throw error;
+  },
+  async joinRoomByCode(code) {
+    const { data, error } = await S.supabase.from('study_rooms').select('*').eq('invite_code', code).eq('status', 'open').single();
+    if (error) throw error; return data;
+  },
+  async getMessages(roomId) {
+    const { data, error } = await S.supabase.from('study_room_messages').select('*').eq('room_id', roomId).order('created_at', { ascending: true }).limit(100);
+    if (error) throw error; return data || [];
+  },
+  async sendMessage(roomId, content) {
+    const { data, error } = await S.supabase.from('study_room_messages').insert({ room_id: roomId, user_id: S.user.id, display_name: S.profile?.display_name || 'User', content }).select().single();
+    if (error) throw error; return data;
+  },
+  async getXp() {
+    const { data, error } = await S.supabase.from('xp_transactions').select('*').eq('user_id', S.user.id);
+    if (error) throw error; return data || [];
+  },
+  async awardXp(amount, description, sourceId) {
+    const { data, error } = await S.supabase.from('xp_transactions').insert({ user_id: S.user.id, amount, source_type: 'group_session', source_id: sourceId, description }).select().single();
+    if (error) throw error; return data;
+  },
+};
+
+// ==========================================================
+// UTILITIES
+// ==========================================================
+function totalXP() { return Math.max(0, S.xpTransactions.reduce((s, t) => s + t.amount, 0)); }
+const XP_BASE = 500, XP_INCREMENT = 250;
+function xpForLevel(n) { return XP_BASE + (n - 1) * XP_INCREMENT; }
+function level() { let xp = totalXP(); let lvl = 1; while (xp >= xpForLevel(lvl)) { xp -= xpForLevel(lvl); lvl++; } return lvl; }
+function fmtNum(n) { return n.toLocaleString(); }
+function fmtHMS(totalSeconds) {
+  totalSeconds = Math.max(0, Math.round(totalSeconds));
+  const h = Math.floor(totalSeconds / 3600);
+  const m = Math.floor((totalSeconds % 3600) / 60);
+  const s = totalSeconds % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+function fmtRelative(d) {
+  if (!d) return '';
+  const n = Date.now();
+  const t = new Date(d).getTime();
+  const diff = Math.floor((t - n) / 1000);
+  if (diff < 60) return 'just now';
+  if (diff < 3600) return `${Math.floor(diff/60)}m ago`;
+  if (diff < 86400) return `${Math.floor(diff/3600)}h ago`;
+  return new Date(d).toLocaleDateString();
+}
+function escHtml(s) { return s ? String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;') : ''; }
+function escAttr(s) { return s ? String(s).replace(/"/g,'&quot;').replace(/'/g,'&#39;') : ''; }
+function toast(msg, type = 'ok') {
+  const el = document.createElement('div');
+  el.className = `toast toast-${type}`;
+  el.textContent = msg;
+  document.getElementById('toast-root').appendChild(el);
+  setTimeout(() => el.remove(), 3100);
+}
+function showModal(title, bodyHtml, wide = false) {
+  document.getElementById('modal-root').innerHTML = `
+    <div class="modal-overlay" onclick="closeModal(event)">
+      <div class="modal-box ${wide ? 'max-w-lg' : ''}" onclick="event.stopPropagation()">
+        <div class="flex items-center justify-between p-5 pb-0">
+          <h3 class="text-sm font-semibold">${title}</h3>
+          <button class="btn btn-ghost btn-sm" onclick="closeModal()">✕</button>
+        </div>
+        <div class="p-5">${bodyHtml}</div>
+      </div>
+    </div>`;
+}
+function closeModal(e) {
+  if (e && e.target !== e.currentTarget && !e.target.closest('[onclick="closeModal()"]')) return;
+  document.getElementById('modal-root').innerHTML = '';
+}
+window.closeModal = closeModal;
+
+function playDing(freqs = [880, 1318.51]) {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const now = ctx.currentTime;
+    freqs.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      const start = now + i * 0.08;
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(0.25, start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.9);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 1);
+    });
+    setTimeout(() => ctx.close(), 1200);
+  } catch (e) { console.error('Sound failed:', e); }
+}
+
+// ==========================================================
+// AUTH RENDERING
+// ==========================================================
+function renderAuth() {
+  const isLogin = S.authMode === 'login';
+  return `<div class="min-h-screen flex items-center justify-center p-6 fade-in">
+    <div class="w-full max-w-sm">
+      <div class="text-center mb-8">
+        <div class="text-xs font-semibold tracking-[0.3em] uppercase text-txt-3 mb-2">STUDY QUEST</div>
+        <div class="text-lg font-medium">Group Sessions</div>
+        <div class="text-xs text-txt-3 mt-1">Accountability is a multiplier. Find your party.</div>
+      </div>
+      <div class="bg-surface border border-border rounded-lg p-5 space-y-4">
+        ${!isLogin ? `<div><label>Display Name</label><input id="auth-name" placeholder="Your name"></div>` : ''}
+        <div><label>Email</label><input id="auth-email" type="email" placeholder="you@example.com"></div>
+        <div><label>Password</label><input id="auth-pass" type="password" placeholder="Min 6 characters"></div>
+        ${S.authError ? `<div class="text-xs text-danger">${escHtml(S.authError)}</div>` : ''}
+        <button class="btn btn-accent w-full" onclick="handleAuth()">${isLogin ? 'Log In' : 'Sign Up'}</button>
+      </div>
+      <div class="mt-4 text-center text-xs text-txt-3">
+        ${isLogin
+          ? `<button class="hover:text-txt transition-colors" onclick="S.authMode='signup';S.authError='';render()">Create account</button>`
+          : `<button class="hover:text-txt transition-colors" onclick="S.authMode='login';S.authError='';render()">Already have an account</button>`}
+      </div>
+    </div>
+  </div>`;
+}
+
+window.handleAuth = async function() {
+  S.authError = '';
+  const email = document.getElementById('auth-email')?.value.trim();
+  const pass = document.getElementById('auth-pass')?.value;
+  const name = document.getElementById('auth-name')?.value.trim();
+  if (!email || !pass) { S.authError = 'Email and password required.'; render(); return; }
+  try {
+    const data = S.authMode === 'signup'
+      ? await db.signUp(email, pass, name || email.split('@')[0])
+      : await db.signIn(email, pass);
+    if (data?.user && !data?.session) {
+      toast('Account created! Check your email to verify.', 'info');
+      S.authMode = 'login'; S.authError = 'Check your email for the verification link.'; render(); return;
+    }
+    S.user = data.user; S.session = data.session;
+    await loadData();
+    render();
+  } catch (e) {
+    S.authError = e.message || 'Authentication failed.';
+    render();
+  }
+};
+
+window.handleSignOut = async function() {
+  await db.signOut();
+  S.user = null; S.session = null; S.profile = null;
+  S.xpTransactions = []; S.rooms = [];
+  render();
+};
+
+// ==========================================================
+// DATA LOADING
+// ==========================================================
+async function loadData() {
+  S.loading = true;
+  try {
+    const [profile, xpTrans, rooms] = await Promise.all([
+      db.getProfile(), db.getXp(), db.getRooms()
+    ]);
+    S.xpTransactions = xpTrans;
+    if (profile) S.profile = profile;
+    else S.profile = await db.updateProfile(S.user.user_metadata?.display_name || S.user.email.split('@')[0]);
+    S.rooms = rooms;
+    subscribeToRooms();
+  } catch (e) {
+    console.error('Load failed:', e);
+    toast(`Load failed: ${e.message}`, 'err');
+  }
+  S.loading = false;
+}
+
+function subscribeToRooms() {
+  S.supabase.channel('rooms-list')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'study_rooms' }, () => {
+      db.getRooms().then(rooms => { S.rooms = rooms; if (S.page === 'lobby') renderLobbyContent(); });
+    })
+    .subscribe();
+}
+
+// ==========================================================
+// LOBBY
+// ==========================================================
+function renderLobby() {
+  const lv = level();
+  const xp = totalXP();
+  return `<div class="page-enter space-y-8 w-full max-w-6xl mx-auto px-6 py-8">
+    <div class="flex items-center justify-between">
+      <div>
+        <div class="text-[10px] font-semibold tracking-[0.3em] uppercase text-txt-3 mb-1">STUDY QUEST</div>
+        <div class="text-lg font-medium">Group Sessions</div>
+      </div>
+      <div class="flex items-center gap-4">
+        <div class="text-right">
+          <div class="text-[10px] uppercase tracking-wider text-txt-3">Level</div>
+          <div class="text-lg font-semibold tabular">${String(lv).padStart(2,'0')}</div>
+        </div>
+        <div class="w-px h-8 bg-border"></div>
+        <div class="text-right">
+          <div class="text-[10px] uppercase tracking-wider text-txt-3">Total XP</div>
+          <div class="text-sm font-semibold tabular text-accent">${fmtNum(xp)}</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="handleSignOut()">Log out</button>
+      </div>
+    </div>
+
+    <div class="bg-surface border border-border rounded-xl p-10 text-center">
+      <div class="text-3xl font-serif font-medium mb-2">Enter a study room, quest together.</div>
+      <div class="text-xs text-txt-3 mb-6 max-w-md mx-auto">Real-time video sessions with shared timers and group accountability. Earn XP for time spent focused.</div>
+      <div class="flex items-center justify-center gap-2">
+        <button class="btn btn-accent spring-btn" onclick="showCreateRoomModal()">+ Create a Room</button>
+        <button class="btn btn-ghost spring-btn" onclick="showJoinModal()">⌗ Join via Code</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="flex items-center justify-between mb-3">
+        <div class="text-[10px] font-semibold tracking-[0.15em] uppercase text-txt-3">ACTIVE ROOMS</div>
+        <div class="text-[10px] text-txt-3 tabular">${S.rooms.length} running</div>
+      </div>
+      ${S.rooms.length ? `<div class="grid grid-cols-1 md:grid-cols-2 gap-3 stagger">${S.rooms.map(renderRoomCard).join('')}</div>` : `
+        <div class="bg-surface border border-border rounded-lg p-10 text-center">
+          <div class="text-sm font-medium text-txt-3 mb-1">NO ACTIVE ROOMS</div>
+          <div class="text-xs text-txt-3">Create one to get started.</div>
+        </div>`}
+    </div>
+
+    <div class="text-center text-[10px] text-txt-3 tracking-[0.2em] uppercase pt-6">
+      Accountability is a multiplier. Find your party.
+    </div>
+  </div>`;
+}
+
+function renderRoomCard(room) {
+  const statusColor = room.status === 'open' ? 'dot-ok' : room.status === 'invite' ? 'dot-warn' : 'dot-muted';
+  const statusLabel = room.status === 'open' ? 'Open' : room.status === 'invite' ? 'Invite' : 'Started';
+  return `<div class="bg-surface border border-border rounded-lg p-4 hover:border-border-2 transition-colors cursor-pointer slide-up" onclick="enterRoom('${room.id}')">
+    <div class="flex items-start justify-between mb-2">
+      <div class="min-w-0 flex-1">
+        <div class="text-sm font-medium truncate">${escHtml(room.name)}</div>
+        ${room.subject ? `<div class="text-[10px] text-txt-3 uppercase tracking-wider mt-0.5">${escHtml(room.subject)}</div>` : ''}
+      </div>
+      <span class="text-[10px] flex items-center gap-1.5 flex-shrink-0 ml-2">
+        <span class="dot ${statusColor}"></span>${statusLabel}
+      </span>
+    </div>
+    <div class="flex items-center justify-between mt-3">
+      <div class="text-[10px] text-txt-3">Code: <span class="text-txt-2 tabular">${escHtml(room.invite_code)}</span></div>
+      <div class="text-xs text-accent">Enter →</div>
+    </div>
+  </div>`;
+}
+
+window.showCreateRoomModal = function() {
+  showModal('Create a Room', `<div class="space-y-3">
+    <div><label>Room Name</label><input id="cr-name" placeholder="Pomodoro Sprint #1"></div>
+    <div><label>Subject (optional)</label><input id="cr-subject" placeholder="Physics"></div>
+    <div><label>Status</label>
+      <select id="cr-status">
+        <option value="open">Open — anyone can join</option>
+        <option value="invite">Invite — code required</option>
+      </select>
+    </div>
+    <button class="btn btn-accent w-full" onclick="createRoom()">Create</button>
+  </div>`);
+};
+
+window.createRoom = async function() {
+  const name = document.getElementById('cr-name').value.trim();
+  const subject = document.getElementById('cr-subject').value.trim();
+  const status = document.getElementById('cr-status').value;
+  if (!name) { toast('Name is required', 'err'); return; }
+  try {
+    const room = await db.createRoom(name, subject || null, status);
+    closeModal();
+    enterRoom(room.id);
+  } catch (e) { toast('Failed to create room', 'err'); }
+};
+
+window.showJoinModal = function() {
+  showModal('Join via Code', `<div class="space-y-3">
+    <div><label>Room Code</label><input id="jr-code" placeholder="ABC123" maxlength="6" style="text-transform:uppercase;letter-spacing:0.2em;font-family:monospace" oninput="this.value=this.value.toUpperCase()"></div>
+    <button class="btn btn-accent w-full" onclick="joinByCode()">Join</button>
+  </div>`);
+};
+
+window.joinByCode = async function() {
+  const code = document.getElementById('jr-code').value.trim().toUpperCase();
+  if (!code) { toast('Enter a code', 'err'); return; }
+  try {
+    const room = await db.joinRoomByCode(code);
+    if (!room) { toast('Room not found or not open', 'err'); return; }
+    closeModal();
+    enterRoom(room.id);
+  } catch (e) { toast('Invalid code or room is not open', 'err'); }
+};
+
+window.enterRoom = async function(roomId) {
+  S.page = 'room';
+  S.currentRoomId = roomId;
+  S.sessionJoinedAt = new Date().toISOString();
+  S.sessionDurationSeconds = 0;
+  S.myPeerId = crypto.randomUUID();
+  S.participants = {};
+  S.messages = [];
+  S.peerConnections = {};
+  S.remoteStreams = {};
+  S.spotlightPeerId = null;
+  S.timer = { mode: 'stopwatch', durationSeconds: 0, endAt: null, running: false, startedAt: null, accumulatedSeconds: 0, lastHostId: null };
+  await setupRoomChannel();
+  await loadMessages();
+  await getLocalMedia();
+  render();
+};
+
+// ==========================================================
+// ROOM — REAL-TIME CHANNEL + WEBRTC
+// ==========================================================
+async function setupRoomChannel() {
+  if (S.roomChannel) { S.roomChannel.unsubscribe(); S.roomChannel = null; }
+
+  const channel = S.supabase.channel(`room:${S.currentRoomId}`, {
+    config: { presence: { key: S.myPeerId } }
+  });
+
+  channel.on('broadcast', { event: 'peer-join' }, async (msg) => {
+    const { peerId, userId, displayName, level } = msg.payload;
+    if (peerId === S.myPeerId) return;
+    S.participants[peerId] = { peerId, userId, displayName, level, isHost: false };
+    // If I'm already in the channel, send an offer to the newcomer
+    if (S.localStream && !S.peerConnections[peerId]) {
+      await createOffer(peerId);
+    }
+    renderParticipants();
+  });
+
+  channel.on('broadcast', { event: 'peer-leave' }, (msg) => {
+    const { peerId } = msg.payload;
+    if (S.peerConnections[peerId]) { S.peerConnections[peerId].close(); delete S.peerConnections[peerId]; }
+    if (S.remoteStreams[peerId]) delete S.remoteStreams[peerId];
+    if (S.participants[peerId]) delete S.participants[peerId];
+    if (S.spotlightPeerId === peerId) S.spotlightPeerId = null;
+    renderParticipants();
+    renderVideoGrid();
+  });
+
+  // WebRTC signaling
+  channel.on('broadcast', { event: 'sdp-offer' }, async (msg) => {
+    const { from, to, sdp } = msg.payload;
+    if (to !== S.myPeerId) return;
+    await handleOffer(from, sdp);
+  });
+  channel.on('broadcast', { event: 'sdp-answer' }, async (msg) => {
+    const { from, to, sdp } = msg.payload;
+    if (to !== S.myPeerId) return;
+    await handleAnswer(from, sdp);
+  });
+  channel.on('broadcast', { event: 'ice-candidate' }, async (msg) => {
+    const { from, to, candidate } = msg.payload;
+    if (to !== S.myPeerId) return;
+    await handleIce(from, candidate);
+  });
+
+  // Timer sync
+  channel.on('broadcast', { event: 'timer-update' }, (msg) => {
+    const { timer, hostId } = msg.payload;
+    const wasRunning = S.timer.running;
+    S.timer = { ...timer };
+    if (!wasRunning && timer.running && timer.mode === 'countdown' && timer.endAt) {
+      // Started running - check for completion
+    }
+    renderTimer();
+    checkTimerCompletion();
+  });
+
+  channel.on('broadcast', { event: 'spotlight' }, (msg) => {
+    S.spotlightPeerId = msg.payload.peerId;
+    renderVideoGrid();
+  });
+
+  channel.on('broadcast', { event: 'session-end' }, (msg) => {
+    toast('Session ended by host', 'info');
+    leaveRoom();
+  });
+
+  // Presence
+  channel.on('presence', { event: 'sync' }, () => {
+    const state = channel.presenceState();
+    // Build participants from presence
+    Object.values(state).forEach(presences => {
+      presences.forEach(p => {
+        if (p.peerId !== S.myPeerId && !S.participants[p.peerId]) {
+          S.participants[p.peerId] = { peerId: p.peerId, userId: p.userId, displayName: p.displayName, level: p.level, isHost: p.isHost };
+        }
+      });
+    });
+    // Remove participants who left
+    Object.keys(S.participants).forEach(peerId => {
+      if (!state[peerId] && peerId !== S.myPeerId) {
+        delete S.participants[peerId];
+        if (S.peerConnections[peerId]) { S.peerConnections[peerId].close(); delete S.peerConnections[peerId]; }
+        if (S.remoteStreams[peerId]) delete S.remoteStreams[peerId];
+        if (S.spotlightPeerId === peerId) S.spotlightPeerId = null;
+      }
+    });
+    renderParticipants();
+    renderVideoGrid();
+  });
+
+  await channel.subscribe(async (status) => {
+    if (status === 'SUBSCRIBED') {
+      const room = S.rooms.find(r => r.id === S.currentRoomId);
+      const isHost = room && room.host_id === S.user.id;
+      await channel.track({
+        peerId: S.myPeerId,
+        userId: S.user.id,
+        displayName: S.profile?.display_name || 'User',
+        level: level(),
+        isHost,
+      });
+      // Announce arrival so others can offer
+      channel.send({ type: 'broadcast', event: 'peer-join', payload: {
+        peerId: S.myPeerId, userId: S.user.id,
+        displayName: S.profile?.display_name || 'User', level: level()
+      }});
+    }
+  });
+
+  S.roomChannel = channel;
+  // Start timer tick
+  if (S.timerInterval) clearInterval(S.timerInterval);
+  S.timerInterval = setInterval(tickTimer, 1000);
+  // Start session duration tick
+  if (S.sessionInterval) clearInterval(S.sessionInterval);
+  S.sessionInterval = setInterval(() => {
+    S.sessionDurationSeconds++;
+  }, 1000);
+}
+
+async function getLocalMedia() {
+  try {
+    S.localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+  } catch (e) {
+    try {
+      S.localStream = await navigator.mediaDevices.getUserMedia({ video: false, audio: true });
+      S.videoEnabled = false;
+    } catch (e2) {
+      toast('Camera/mic access denied. You can still chat.', 'err');
+      S.localStream = null;
+      S.videoEnabled = false;
+      S.audioEnabled = false;
+    }
+  }
+  renderVideoGrid();
+}
+
+async function createOffer(peerId) {
+  if (S.peerConnections[peerId]) return;
+  const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+  S.peerConnections[peerId] = pc;
+  setupPeerConnection(pc, peerId);
+  S.localStream?.getTracks().forEach(t => pc.addTrack(t, S.localStream));
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  S.roomChannel.send({ type: 'broadcast', event: 'sdp-offer', payload: { from: S.myPeerId, to: peerId, sdp: offer } });
+}
+
+async function handleOffer(fromPeerId, sdp) {
+  let pc = S.peerConnections[fromPeerId];
+  if (!pc) {
+    pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+    S.peerConnections[fromPeerId] = pc;
+    setupPeerConnection(pc, fromPeerId);
+    S.localStream?.getTracks().forEach(t => pc.addTrack(t, S.localStream));
+  }
+  await pc.setRemoteDescription(sdp);
+  const answer = await pc.createAnswer();
+  await pc.setLocalDescription(answer);
+  S.roomChannel.send({ type: 'broadcast', event: 'sdp-answer', payload: { from: S.myPeerId, to: fromPeerId, sdp: answer } });
+}
+
+async function handleAnswer(fromPeerId, sdp) {
+  const pc = S.peerConnections[fromPeerId];
+  if (!pc) return;
+  await pc.setRemoteDescription(sdp);
+}
+
+async function handleIce(fromPeerId, candidate) {
+  const pc = S.peerConnections[fromPeerId];
+  if (!pc) return;
+  try { await pc.addIceCandidate(candidate); } catch (e) { console.warn('ICE add failed', e); }
+}
+
+function setupPeerConnection(pc, peerId) {
+  pc.onicecandidate = (e) => {
+    if (e.candidate) {
+      S.roomChannel.send({ type: 'broadcast', event: 'ice-candidate', payload: { from: S.myPeerId, to: peerId, candidate: e.candidate } });
+    }
+  };
+  pc.ontrack = (e) => {
+    S.remoteStreams[peerId] = e.streams[0];
+    renderVideoGrid();
+  };
+  pc.onconnectionstatechange = () => {
+    if (pc.connectionState === 'failed') pc.restartIce();
+  };
+}
+
+// ==========================================================
+// TIMER LOGIC
+// ==========================================================
+function isHost() {
+  const room = S.rooms.find(r => r.id === S.currentRoomId);
+  return room && room.host_id === S.user.id;
+}
+
+function tickTimer() {
+  if (!S.timer.running) { renderTimer(); return; }
+  if (S.timer.mode === 'countdown' && S.timer.endAt) {
+    const remaining = Math.max(0, (new Date(S.timer.endAt).getTime() - Date.now()) / 1000);
+    if (remaining <= 0) {
+      // Beep + auto-switch to overtime stopwatch counting up
+      playDing([880, 1318.51]);
+      toast('Timer finished — session continues. Overtime counting up.', 'info');
+      // Switch to stopwatch, keep going from 0
+      S.timer.mode = 'stopwatch';
+      S.timer.startedAt = new Date().toISOString();
+      S.timer.endAt = null;
+      S.timer.accumulatedSeconds = 0;
+      if (isHost()) broadcastTimer();
+    }
+  }
+  renderTimer();
+}
+
+function checkTimerCompletion() {
+  // Triggered on incoming timer updates to detect completion
+  if (S.timer.running && S.timer.mode === 'countdown' && S.timer.endAt) {
+    const remaining = (new Date(S.timer.endAt).getTime() - Date.now()) / 1000;
+    if (remaining <= 0 && !S.timer._overtimeBeeped) {
+      S.timer._overtimeBeeped = true;
+      playDing([880, 1318.51]);
+    }
+  }
+}
+
+function getCurrentTimerSeconds() {
+  if (!S.timer.running) {
+    return S.timer.accumulatedSeconds;
+  }
+  if (S.timer.mode === 'countdown' && S.timer.endAt) {
+    return Math.max(0, (new Date(S.timer.endAt).getTime() - Date.now()) / 1000);
+  }
+  if (S.timer.mode === 'stopwatch' && S.timer.startedAt) {
+    return S.timer.accumulatedSeconds + (Date.now() - new Date(S.timer.startedAt).getTime()) / 1000;
+  }
+  return 0;
+}
+
+function broadcastTimer() {
+  if (!isHost() || !S.roomChannel) return;
+  S.roomChannel.send({ type: 'broadcast', event: 'timer-update', payload: { timer: S.timer, hostId: S.user.id } });
+}
+
+window.setTimerMode = function(mode) {
+  if (!isHost()) return;
+  S.timer.mode = mode;
+  S.timer.running = false;
+  S.timer.accumulatedSeconds = 0;
+  S.timer.startedAt = null;
+  S.timer.endAt = null;
+  S.timer.durationSeconds = 0;
+  S.timer._overtimeBeeped = false;
+  broadcastTimer();
+  renderTimer();
+};
+
+window.setCountdownDuration = function(field, value) {
+  if (!isHost()) return;
+  const h = parseInt(document.getElementById('td-h')?.value) || 0;
+  const m = parseInt(document.getElementById('td-m')?.value) || 0;
+  const s = parseInt(document.getElementById('td-s')?.value) || 0;
+  S.timer.durationSeconds = h * 3600 + m * 60 + s;
+  if (!S.timer.running) S.timer.accumulatedSeconds = S.timer.durationSeconds;
+  broadcastTimer();
+  renderTimer();
+};
+
+window.startTimer = function() {
+  if (!isHost()) return;
+  if (S.timer.mode === 'countdown') {
+    if (S.timer.durationSeconds <= 0) { toast('Set a duration first', 'err'); return; }
+    S.timer.endAt = new Date(Date.now() + S.timer.durationSeconds * 1000).toISOString();
+    S.timer._overtimeBeeped = false;
+  } else {
+    S.timer.startedAt = new Date().toISOString();
+  }
+  S.timer.running = true;
+  broadcastTimer();
+  renderTimer();
+};
+
+window.pauseTimer = function() {
+  if (!isHost()) return;
+  if (S.timer.mode === 'countdown') {
+    S.timer.durationSeconds = Math.max(0, (new Date(S.timer.endAt).getTime() - Date.now()) / 1000);
+    S.timer.accumulatedSeconds = S.timer.durationSeconds;
+    S.timer.endAt = null;
+  } else {
+    if (S.timer.startedAt) {
+      S.timer.accumulatedSeconds += (Date.now() - new Date(S.timer.startedAt).getTime()) / 1000;
+      S.timer.startedAt = null;
+    }
+  }
+  S.timer.running = false;
+  broadcastTimer();
+  renderTimer();
+};
+
+window.resetTimer = function() {
+  if (!isHost()) return;
+  S.timer.running = false;
+  S.timer.startedAt = null;
+  S.timer.endAt = null;
+  S.timer._overtimeBeeped = false;
+  if (S.timer.mode === 'countdown') {
+    S.timer.accumulatedSeconds = S.timer.durationSeconds;
+  } else {
+    S.timer.accumulatedSeconds = 0;
+  }
+  broadcastTimer();
+  renderTimer();
+};
+
+// ==========================================================
+// ROOM RENDERING
+// ==========================================================
+function renderRoom() {
+  const room = S.rooms.find(r => r.id === S.currentRoomId);
+  if (!room) return `<div class="p-8 text-center"><div class="text-sm text-txt-3">Room not found.</div><button class="btn btn-ghost btn-sm mt-3" onclick="leaveRoom()">Back to lobby</button></div>`;
+  const host = isHost();
+  const timerSeconds = getCurrentTimerSeconds();
+  const isOvertime = S.timer.mode === 'stopwatch' && S.timer.running;
+  return `<div class="page-enter h-screen flex flex-col">
+    <!-- Top bar -->
+    <div class="flex items-center justify-between px-5 py-3 border-b border-border bg-bg flex-shrink-0">
+      <div class="flex items-center gap-3 min-w-0">
+        <button class="btn btn-ghost btn-sm" onclick="confirmLeaveRoom()">← Lobby</button>
+        <div class="min-w-0">
+          <div class="text-sm font-medium truncate">${escHtml(room.name)}</div>
+          ${room.subject ? `<div class="text-[10px] text-txt-3 uppercase tracking-wider">${escHtml(room.subject)}</div>` : ''}
+        </div>
+        <span class="text-[10px] flex items-center gap-1.5 flex-shrink-0 ml-1">
+          <span class="dot ${room.status === 'open' ? 'dot-ok' : 'dot-warn'}"></span>${room.status === 'open' ? 'Open' : 'Invite'}
+        </span>
+      </div>
+      <div class="flex items-center gap-2 flex-shrink-0">
+        <div class="text-[10px] text-txt-3">Code: <span class="text-txt-2 tabular font-medium">${escHtml(room.invite_code)}</span></div>
+        <button class="btn btn-ghost btn-sm" onclick="copyInviteCode()">Copy</button>
+        ${host ? `<button class="btn btn-danger btn-sm" onclick="confirmEndSession()">End Session</button>` : ''}
+      </div>
+    </div>
+
+    <!-- Main area: video + chat -->
+    <div class="flex-1 flex min-h-0">
+      <div class="flex-1 flex flex-col min-w-0">
+        <!-- Timer bar -->
+        <div class="bg-surface border-b border-border px-5 py-4 flex items-center justify-between flex-shrink-0">
+          <div class="flex items-center gap-4">
+            <div class="flex flex-col">
+              <div class="text-[10px] uppercase tracking-[0.2em] text-txt-3">${S.timer.mode === 'countdown' ? 'Countdown' : 'Stopwatch'}${isOvertime ? ' · OVERTIME' : ''}</div>
+              <div id="timer-display" class="text-3xl font-semibold tabular ${isOvertime ? 'text-warn' : 'text-accent'}">${fmtHMS(timerSeconds)}</div>
+            </div>
+            ${S.timer.running ? '<span class="dot dot-ok pulse"></span>' : '<span class="dot dot-muted"></span>'}
+          </div>
+          ${host ? `<div class="flex items-center gap-2">
+            <div class="flex bg-surface-2 border border-border rounded-md overflow-hidden">
+              <button class="px-3 py-1 text-[11px] font-medium ${S.timer.mode === 'stopwatch' ? 'bg-accent text-bg' : 'text-txt-3'}" onclick="setTimerMode('stopwatch')">Stopwatch</button>
+              <button class="px-3 py-1 text-[11px] font-medium ${S.timer.mode === 'countdown' ? 'bg-accent text-bg' : 'text-txt-3'}" onclick="setTimerMode('countdown')">Timer</button>
+            </div>
+            ${S.timer.mode === 'countdown' ? `<div class="flex items-center gap-1">
+              <input id="td-h" type="number" min="0" max="23" value="${Math.floor(S.timer.durationSeconds/3600)}" class="w-12 text-center" onchange="setCountdownDuration()" placeholder="HH">
+              <span class="text-txt-3 text-xs">:</span>
+              <input id="td-m" type="number" min="0" max="59" value="${Math.floor((S.timer.durationSeconds%3600)/60)}" class="w-12 text-center" onchange="setCountdownDuration()" placeholder="MM">
+              <span class="text-txt-3 text-xs">:</span>
+              <input id="td-s" type="number" min="0" max="59" value="${Math.floor(S.timer.durationSeconds%60)}" class="w-12 text-center" onchange="setCountdownDuration()" placeholder="SS">
+            </div>` : ''}
+            ${!S.timer.running
+              ? `<button class="btn btn-accent btn-sm" onclick="startTimer()">▶ Start</button>`
+              : `<button class="btn btn-ghost btn-sm" onclick="pauseTimer()">⏸ Pause</button>`}
+            <button class="btn btn-ghost btn-sm" onclick="resetTimer()">↺ Reset</button>
+          </div>` : `<div class="text-[10px] text-txt-3">Host controls the timer</div>`}
+        </div>
+
+        <!-- Video grid -->
+        <div class="flex-1 bg-bg p-4 overflow-auto" id="video-grid-container">
+          ${renderVideoGrid()}
+        </div>
+
+        <!-- Bottom controls -->
+        <div class="bg-surface border-t border-border px-5 py-3 flex items-center justify-center gap-2 flex-shrink-0">
+          <button class="btn ${S.audioEnabled ? 'btn-ghost' : 'btn-danger'} btn-sm" onclick="toggleAudio()">${S.audioEnabled ? '🎙 Unmute' : '🔇 Muted'}</button>
+          <button class="btn ${S.videoEnabled ? 'btn-ghost' : 'btn-danger'} btn-sm" onclick="toggleVideo()">${S.videoEnabled ? '📹 Stop Video' : '📹 Video Off'}</button>
+          <button class="btn ${S.screenStream ? 'btn-accent' : 'btn-ghost'} btn-sm" onclick="toggleScreenShare()">🖥 Share Screen</button>
+          <button class="btn btn-ghost btn-sm" onclick="toggleSpotlight()">🎦 Spotlight</button>
+        </div>
+      </div>
+
+      <!-- Chat sidebar -->
+      <div class="w-80 border-l border-border bg-surface flex flex-col flex-shrink-0 hidden md:flex">
+        <div class="px-4 py-3 border-b border-border">
+          <div class="text-[10px] font-semibold tracking-[0.15em] uppercase text-txt-3">CHAT</div>
+        </div>
+        <div class="flex-1 overflow-y-auto px-4 py-3 space-y-2" id="chat-messages">
+          ${renderChatMessages()}
+        </div>
+        <div class="p-3 border-t border-border">
+          <div class="flex gap-2">
+            <input id="chat-input" placeholder="Say something..." onkeydown="if(event.key==='Enter')sendChatMessage()" class="flex-1">
+            <button class="btn btn-accent btn-sm" onclick="sendChatMessage()">→</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderVideoGrid() {
+  const container = document.getElementById('video-grid-container');
+  if (!container) return;
+  const tiles = [];
+  // Local tile
+  tiles.push({ peerId: S.myPeerId, stream: S.localStream, isLocal: true, displayName: S.profile?.display_name || 'You', audioEnabled: S.audioEnabled, videoEnabled: S.videoEnabled, level: level() });
+  // Remote tiles
+  Object.entries(S.remoteStreams).forEach(([peerId, stream]) => {
+    const p = S.participants[peerId];
+    if (p) tiles.push({ peerId, stream, isLocal: false, displayName: p.displayName, audioEnabled: true, videoEnabled: true, level: p.level });
+  });
+  // Empty tiles for participants without video yet
+  Object.values(S.participants).forEach(p => {
+    if (!S.remoteStreams[p.peerId]) {
+      tiles.push({ peerId: p.peerId, stream: null, isLocal: false, displayName: p.displayName, audioEnabled: false, videoEnabled: false, level: p.level });
+    }
+  });
+
+  const isSpotlight = !!S.spotlightPeerId;
+  const spotlightTile = tiles.find(t => t.peerId === S.spotlightPeerId);
+
+  container.innerHTML = isSpotlight && spotlightTile
+    ? `<div class="h-full flex flex-col gap-3">
+        <div class="flex-1 min-h-0">${renderTile(spotlightTile, true)}</div>
+        <div class="flex gap-2 overflow-x-auto pb-2">
+          ${tiles.filter(t => t.peerId !== S.spotlightPeerId).map(t => renderTile(t, false, true)).join('')}
+        </div>
+      </div>`
+    : `<div class="grid gap-3 h-full" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">${tiles.map(t => renderTile(t, false)).join('')}</div>`;
+
+  // Attach streams
+  tiles.forEach(t => {
+    const videoEl = document.getElementById(`video-${t.peerId}`);
+    if (videoEl && t.stream) {
+      if (videoEl.srcObject !== t.stream) videoEl.srcObject = t.stream;
+    }
+  });
+}
+
+function renderTile(t, spotlight = false, mini = false) {
+  const name = t.isLocal ? `${escHtml(t.displayName)} (you)` : escHtml(t.displayName);
+  return `<div class="video-tile ${spotlight ? 'spotlight' : ''} ${mini ? 'min-w-[180px]' : ''}" onclick="setSpotlight('${t.peerId}')">
+    ${t.stream && (t.isLocal ? t.videoEnabled : true)
+      ? `<video id="video-${t.peerId}" autoplay playsinline ${t.isLocal ? 'muted' : ''}></video>`
+      : `<div class="flex flex-col items-center justify-center text-txt-3">
+          <div class="w-${mini ? '10' : '16'} h-${mini ? '10' : '16'} rounded-full bg-surface-3 flex items-center justify-center text-accent text-sm font-semibold mb-2">${escHtml((t.displayName||'?')[0].toUpperCase())}</div>
+          ${mini ? '' : `<div class="text-[10px]">${t.isLocal ? 'Camera unavailable' : 'Camera off'}</div>`}
+        </div>`}
+    <div class="tile-name">
+      <span class="tile-mic-icon">${t.audioEnabled ? '🎙' : '🔇'}</span>
+      <span class="truncate">${name}</span>
+      <span class="text-[9px] text-accent">L${t.level}</span>
+    </div>
+  </div>`;
+}
+
+window.setSpotlight = function(peerId) {
+  if (S.spotlightPeerId === peerId) S.spotlightPeerId = null;
+  else S.spotlightPeerId = peerId;
+  if (S.roomChannel) S.roomChannel.send({ type: 'broadcast', event: 'spotlight', payload: { peerId: S.spotlightPeerId } });
+  renderVideoGrid();
+};
+
+window.toggleSpotlight = function() {
+  if (S.spotlightPeerId) S.spotlightPeerId = null;
+  else S.spotlightPeerId = S.myPeerId;
+  if (S.roomChannel) S.roomChannel.send({ type: 'broadcast', event: 'spotlight', payload: { peerId: S.spotlightPeerId } });
+  renderVideoGrid();
+};
+
+function renderParticipants() {
+  // Could render a participant list, but tiles show everything
+}
+
+function renderChatMessages() {
+  const el = document.getElementById('chat-messages');
+  if (!el) return;
+  if (!S.messages.length) {
+    el.innerHTML = `<div class="text-xs text-txt-3 text-center py-6">No messages yet. Say hi!</div>`;
+    return;
+  }
+  el.innerHTML = S.messages.slice(-50).map(m => {
+    const mine = m.user_id === S.user.id;
+    return `<div class="${mine ? 'text-right' : ''}">
+      <div class="text-[10px] text-txt-3 mb-0.5">${escHtml(m.display_name)} · ${fmtRelative(m.created_at)}</div>
+      <div class="inline-block text-xs px-3 py-2 rounded-lg ${mine ? 'bg-accent text-bg' : 'bg-surface-2 text-txt'}">${escHtml(m.content)}</div>
+    </div>`;
+  }).join('');
+  el.scrollTop = el.scrollHeight;
+}
+
+async function loadMessages() {
+  S.messages = await db.getMessages(S.currentRoomId);
+  renderChatMessages();
+  // Subscribe to new messages
+  S.supabase.channel(`msgs:${S.currentRoomId}`)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'study_room_messages', filter: `room_id=eq.${S.currentRoomId}` }, (payload) => {
+      S.messages.push(payload.new);
+      renderChatMessages();
+    })
+    .subscribe();
+}
+
+window.sendChatMessage = async function() {
+  const input = document.getElementById('chat-input');
+  const content = input.value.trim();
+  if (!content) return;
+  try {
+    await db.sendMessage(S.currentRoomId, content);
+    input.value = '';
+  } catch (e) { toast('Failed to send', 'err'); }
+};
+
+// ==========================================================
+// CONTROLS
+// ==========================================================
+window.toggleAudio = function() {
+  if (!S.localStream) return;
+  S.audioEnabled = !S.audioEnabled;
+  S.localStream.getAudioTracks().forEach(t => t.enabled = S.audioEnabled);
+  render();
+};
+
+window.toggleVideo = function() {
+  if (!S.localStream) return;
+  S.videoEnabled = !S.videoEnabled;
+  S.localStream.getVideoTracks().forEach(t => t.enabled = S.videoEnabled);
+  render();
+};
+
+window.toggleScreenShare = async function() {
+  if (S.screenStream) {
+    // Stop screen share, switch back to camera
+    S.screenStream.getTracks().forEach(t => t.stop());
+    S.screenStream = null;
+    // Replace tracks in peer connections
+    const senders = Object.values(S.peerConnections).flatMap(pc => pc.getSenders());
+    const videoTrack = S.localStream.getVideoTracks()[0];
+    senders.forEach(s => { if (s.track && s.track.kind === 'video') s.replaceTrack(videoTrack).catch(()=>{}); });
+    render();
+    return;
+  }
+  try {
+    S.screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+    const screenTrack = S.screenStream.getVideoTracks()[0];
+    screenTrack.onended = () => { S.screenStream = null; window.toggleScreenShare(); };
+    // Replace in peer connections
+    const senders = Object.values(S.peerConnections).flatMap(pc => pc.getSenders());
+    senders.forEach(s => { if (s.track && s.track.kind === 'video') s.replaceTrack(screenTrack).catch(()=>{}); });
+    render();
+  } catch (e) { toast('Screen share cancelled or denied', 'err'); }
+};
+
+window.copyInviteCode = function() {
+  const room = S.rooms.find(r => r.id === S.currentRoomId);
+  if (!room) return;
+  navigator.clipboard.writeText(room.invite_code).then(() => toast('Code copied', 'ok'));
+};
+
+window.confirmLeaveRoom = function() {
+  showModal('Leave Room?', `<div class="space-y-4">
+    <div class="text-sm text-txt-2">You'll earn XP based on time spent in the session so far.</div>
+    <div class="flex gap-2">
+      <button class="btn btn-ghost flex-1" onclick="closeModal()">Stay</button>
+      <button class="btn btn-accent flex-1" onclick="leaveRoom()">Leave</button>
+    </div>
+  </div>`);
+};
+
+window.confirmEndSession = function() {
+  showModal('End Session?', `<div class="space-y-4">
+    <div class="text-sm text-txt-2">All participants will be kicked out. Everyone (including you) earns XP for time spent.</div>
+    <div class="text-xs text-danger">This cannot be undone.</div>
+    <div class="flex gap-2">
+      <button class="btn btn-ghost flex-1" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-danger flex-1" onclick="endSession()">End Session</button>
+    </div>
+  </div>`);
+};
+
+window.leaveRoom = async function() {
+  await awardXpAndCleanup();
+  closeModal();
+  S.page = 'lobby';
+  render();
+};
+
+window.endSession = async function() {
+  if (S.roomChannel) S.roomChannel.send({ type: 'broadcast', event: 'session-end', payload: {} });
+  await db.endRoom(S.currentRoomId);
+  await awardXpAndCleanup();
+  closeModal();
+  S.page = 'lobby';
+  render();
+};
+
+async function awardXpAndCleanup() {
+  // Stop intervals
+  if (S.timerInterval) { clearInterval(S.timerInterval); S.timerInterval = null; }
+  if (S.sessionInterval) { clearInterval(S.sessionInterval); S.sessionInterval = null; }
+  // Close peer connections
+  Object.values(S.peerConnections).forEach(pc => pc.close());
+  S.peerConnections = {};
+  // Stop local stream
+  if (S.localStream) { S.localStream.getTracks().forEach(t => t.stop()); S.localStream = null; }
+  if (S.screenStream) { S.screenStream.getTracks().forEach(t => t.stop()); S.screenStream = null; }
+  // Notify others
+  if (S.roomChannel) {
+    S.roomChannel.send({ type: 'broadcast', event: 'peer-leave', payload: { peerId: S.myPeerId } });
+    S.roomChannel.unsubscribe();
+    S.roomChannel = null;
+  }
+  // Award XP
+  const seconds = S.sessionDurationSeconds;
+  const xp = Math.round((seconds / 3600) * XP_PER_HOUR);
+  if (xp > 0) {
+    try {
+      const xpRow = await db.awardXp(xp, `Group session: ${S.rooms.find(r => r.id === S.currentRoomId)?.name || 'study'}`, S.currentRoomId);
+      S.xpTransactions.push(xpRow);
+      const oldLevel = level();
+      if (level() > oldLevel) {
+        playDing([880, 1318.51]);
+        toast(`Level Up! You reached Level ${level()}.`, 'ok');
+      } else {
+        toast(`+${xp} XP earned for ${Math.round(seconds/60)}m in session`, 'ok');
+      }
+    } catch (e) { toast('Session ended, but XP save failed', 'err'); }
+  }
+  S.currentRoomId = null;
+  S.participants = {};
+  S.remoteStreams = {};
+  S.spotlightPeerId = null;
+}
+
+// ==========================================================
+// MAIN RENDER
+// ==========================================================
+function renderLobbyContent() {
+  const el = document.querySelector('#app-content');
+  if (el && S.page === 'lobby') el.innerHTML = renderLobby();
+}
+
+function render() {
+  const app = document.getElementById('app');
+  if (!S.session) { app.innerHTML = renderAuth(); return; }
+  if (S.page === 'lobby') {
+    app.innerHTML = `<div id="app-content">${renderLobby()}</div>`;
+  } else if (S.page === 'room') {
+    app.innerHTML = `<div id="app-content">${renderRoom()}</div>`;
+    renderVideoGrid();
+  }
+}
+
+// ==========================================================
+// TIMER INTERVAL HOOK (re-render timer each tick)
+// ==========================================================
+function renderTimer() {
+  const el = document.querySelector('[data-timer-display]');
+  // Just re-render the room (cheap enough at this scale)
+  if (S.page === 'room') {
+    // Only update timer text + status dot directly to avoid full re-render
+    const display = document.querySelector('[data-timer-display="true"]') || null;
+    if (display) {
+      display.textContent = fmtHMS(getCurrentTimerSeconds());
+    } else {
+      // Render the top timer bar specifically
+      const timerBar = document.querySelector('[data-timer-bar]');
+      if (timerBar) {
+        const room = S.rooms.find(r => r.id === S.currentRoomId);
+        const host = isHost();
+        const timerSeconds = getCurrentTimerSeconds();
+        const isOvertime = S.timer.mode === 'stopwatch' && S.timer.running;
+        timerBar.innerHTML = timerBarInner();
+      }
+    }
+  }
+}
+
+function timerBarInner() {
+  const timerSeconds = getCurrentTimerSeconds();
+  const isOvertime = S.timer.mode === 'stopwatch' && S.timer.running;
+  const host = isHost();
+  return `<div class="flex items-center gap-4" data-timer-display="true">
+    ...`;
+}
+
+// ==========================================================
+// INIT
+// ==========================================================
+async function init() {
+  initSupabase();
+  S.supabase.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_OUT') { S.user = null; S.session = null; render(); }
+  });
+  try {
+    const session = await db.getSession();
+    if (session) {
+      S.user = session.user; S.session = session;
+      await loadData();
+    }
+  } catch (e) { console.error('Init error:', e); }
+  render();
+  // Re-render every second while in a room (for timer)
+  setInterval(() => {
+    if (S.page === 'room' && S.timer.running) {
+      const display = document.querySelector('[data-timer-display="true"]');
+      if (display) {
+        display.textContent = fmtHMS(getCurrentTimerSeconds());
+      } else {
+        // Find the timer number element by data attribute
+        const tEl = document.getElementById('timer-display');
+        if (tEl) tEl.textContent = fmtHMS(getCurrentTimerSeconds());
+      }
+    }
+  }, 1000);
+}
+init();
+</script>
+</body>
+</html>
