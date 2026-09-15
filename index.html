@@ -122,7 +122,7 @@
         .skeleton { background: linear-gradient(90deg, var(--c-surface) 25%, var(--c-surface-2) 50%, var(--c-surface) 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; border-radius: 6px; }
         @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
         .bar-fill { transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1); }
-        input, select, textarea { background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 6px; padding: 12px 16px !important; color: var(--c-txt); font-size: 13px; font-family: inherit; outline: none; transition: border-color 0.15s; width: 100%; box-sizing: border-box; }
+        input:not([type="checkbox"]), select, textarea { background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 6px; padding: 12px 16px !important; color: var(--c-txt); font-size: 13px; font-family: inherit; outline: none; transition: border-color 0.15s; width: 100%; box-sizing: border-box; }
         input.search-input { padding-left: 36px !important; }
         input:focus, select:focus, textarea:focus { border-color: var(--c-accent); }
         input::placeholder, textarea::placeholder { color: var(--c-txt-3); }
@@ -171,7 +171,30 @@
         .mobile-nav-overlay-enter { animation: mobileOverlayEnter 0.2s ease-out forwards; }
         @keyframes mobileOverlayEnter { from { opacity: 0; } to { opacity: 1; } }
         /* Checkbox styling for modals */
-        .modal-checkbox { width: 16px; height: 16px; accent-color: var(--c-accent); cursor: pointer; }
+        .modal-checkbox {
+            appearance: none;
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
+            border: 1.5px solid var(--c-border-2);
+            background: transparent;
+            cursor: pointer;
+            position: relative;
+            transition: all 0.2s;
+            flex-shrink: 0;
+        }
+        .modal-checkbox:hover { border-color: var(--c-accent); }
+        .modal-checkbox:checked { background: var(--c-accent); border-color: var(--c-accent); }
+        .modal-checkbox:checked::after {
+            content: '';
+            position: absolute;
+            left: 4px; top: 1px;
+            width: 4px; height: 8px;
+            border: solid var(--c-bg);
+            border-width: 0 2px 2px 0;
+            transform: rotate(45deg);
+        }
         #extract-preset { margin-left: auto; width: 180px; min-width: 180px; }
         #extract-preset .cs-morph { left: auto; right: 0; width: 180px; }
 
@@ -253,6 +276,7 @@
     <div id="modal-root"></div>
     <div id="toast-root"></div>
     <div id="tour-root"></div>
+    <div id="focus-widget-root"></div>
     <script>
         // ==========================================================
         // CONSTANTS & CONFIG
@@ -304,6 +328,11 @@
             subjectViewMode: localStorage.getItem('sq_subject_view') || 'cards',
             subjectViewMode: localStorage.getItem('sq_subject_view') || 'cards',
             trackerMonthOffset: 0,
+            focusSessions: [],
+            focusPresets: [],
+            focusTimer: null,
+            focusPrefillTask: null,
+            focusPrefillSubject: null,
         };
 
         // ==========================================================
@@ -517,6 +546,57 @@
             for (let i = 0; i < 365; i++) { const d = cd.toISOString().split('T')[0]; if (c.includes(d)) { s++; cd.setDate(cd.getDate() - 1); } else break; } return s;
         }
         function habitCompletedToday(id) { return S.habitCompletions.some(c => c.habit_id === id && c.completed_date === todayStr()); }
+        function notifyIfPermitted(title, body) {
+            if (!('Notification' in window) || Notification.permission !== 'granted') return;
+            try { new Notification(title, { body }); } catch (e) { console.error('Notification failed:', e); }
+        }
+
+        function getNotifiedKey() { return `sq_notified_${todayStr()}`; }
+        function getNotifiedSet() {
+            try { return new Set(JSON.parse(localStorage.getItem(getNotifiedKey()) || '[]')); } catch (e) { return new Set(); }
+        }
+        function saveNotifiedSet(set) { localStorage.setItem(getNotifiedKey(), JSON.stringify([...set])); }
+
+        function checkDueTaskNotifications() {
+            if (localStorage.getItem('sq_notifications_enabled') !== '1') return;
+            if (!('Notification' in window) || Notification.permission !== 'granted') return;
+            const today = todayStr();
+            const notified = getNotifiedSet();
+            S.tasks.filter(t => t.due_date === today && t.status !== 'DONE').forEach(t => {
+                if (!notified.has(t.id)) {
+                    notifyIfPermitted('Task due today', t.title);
+                    notified.add(t.id);
+                }
+            });
+            saveNotifiedSet(notified);
+        }
+
+        let _notificationInterval = null;
+        function startNotificationChecks() {
+            if (_notificationInterval) return;
+            checkDueTaskNotifications();
+            _notificationInterval = setInterval(checkDueTaskNotifications, 5 * 60 * 1000); // recheck every 5 min
+        }
+
+        window.enableTaskNotifications = async function() {
+            if (!('Notification' in window)) { toast('Notifications are not supported in this browser', 'err'); return; }
+            const perm = await Notification.requestPermission();
+            if (perm === 'granted') {
+                localStorage.setItem('sq_notifications_enabled', '1');
+                toast('Due-date notifications enabled', 'ok');
+                startNotificationChecks();
+            } else {
+                toast('Notification permission denied', 'err');
+            }
+            renderContent();
+        };
+
+        window.disableTaskNotifications = function() {
+            localStorage.setItem('sq_notifications_enabled', '0');
+            if (_notificationInterval) { clearInterval(_notificationInterval); _notificationInterval = null; }
+            toast('Notifications disabled', 'ok');
+            renderContent();
+        };
         function bestStreakAll() { let b = 0; S.habits.filter(h => h.active).forEach(h => b = Math.max(b, habitStreak(h))); return b; }
         function fmtDate(d) { return d ? new Date(d + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''; }
         function fmtDateTime(d) { return d ? new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''; }
@@ -527,6 +607,564 @@
         function statusLabel(s) { return s === 'TODO' ? 'Pending' : s === 'IN_PROGRESS' ? 'Active' : 'Completed'; }
         function escHtml(s) { return s ? String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;') : ''; }
         function escAttr(s) { return s ? String(s).replace(/"/g,'&quot;').replace(/'/g,'&#39;') : ''; }
+
+        // ==========================================================
+        // FOCUS TIMER
+        // ==========================================================
+        let _focusInterval = null;
+
+        function fmtHMS(totalSeconds) {
+            totalSeconds = Math.max(0, Math.round(totalSeconds));
+            const h = Math.floor(totalSeconds / 3600);
+            const m = Math.floor((totalSeconds % 3600) / 60);
+            const s = totalSeconds % 60;
+            if (h > 0) return `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+            return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+        }
+
+        function playFocusDing() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const now = ctx.currentTime;
+                [1046.5, 1568].forEach((freq, i) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.value = freq;
+                    const start = now + i * 0.09;
+                    gain.gain.setValueAtTime(0, start);
+                    gain.gain.linearRampToValueAtTime(0.12, start + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.7);
+                    osc.connect(gain).connect(ctx.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.8);
+                });
+                setTimeout(() => ctx.close(), 1000);
+            } catch (e) { console.error('Focus ding failed:', e); }
+        }
+    
+        function playBreakDing() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const now = ctx.currentTime;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.value = 660;
+                gain.gain.setValueAtTime(0, now);
+                gain.gain.linearRampToValueAtTime(0.08, now + 0.01);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+                osc.connect(gain).connect(ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.4);
+                setTimeout(() => ctx.close(), 500);
+            } catch (e) { console.error('Break ding failed:', e); }
+        }
+
+        // Clock icons on task rows now just jump to the Focus tab with that task pre-selected
+        window.startFocusSession = function(subjectId, taskId) {
+            S.focusPrefillTask = taskId || null;
+            S.focusPrefillSubject = subjectId || null;
+            navigate('focus');
+        };
+
+        window.onFocusTaskChange = function(taskId) {
+            const opt = document.querySelector(`#fs-task option[value="${taskId}"]`);
+            const subjId = opt ? opt.dataset.subject : '';
+            if (subjId) document.getElementById('fs-subj').value = subjId;
+        };
+
+        window.toggleAutoBreakFields = function(checked) {
+            document.getElementById('fs-autobreak-fields').classList.toggle('hidden', !checked);
+            document.getElementById('fs-manual-break-fields').classList.toggle('hidden', checked);
+        };
+
+        window.beginFocusSetup = function() {
+            const taskId = document.getElementById('fs-task')?.value || null;
+            const subjId = document.getElementById('fs-subj')?.value || null;
+            const h = parseInt(document.getElementById('fs-hours')?.value) || 0;
+            const m = parseInt(document.getElementById('fs-minutes')?.value) || 0;
+            const s = parseInt(document.getElementById('fs-seconds')?.value) || 0;
+            const totalSeconds = h * 3600 + m * 60 + s;
+            if (totalSeconds <= 0) { toast('Set a duration greater than 0', 'err'); return; }
+            const xpReward = computeFocusXP(totalSeconds);
+            const autoBreakEnabled = document.getElementById('fs-autobreak')?.checked || false;
+            let autoBreakInterval = 0, breakDuration = 300;
+            if (autoBreakEnabled) {
+                const bih = parseInt(document.getElementById('fs-break-interval-h')?.value) || 0;
+                const bim = parseInt(document.getElementById('fs-break-interval-m')?.value) || 0;
+                autoBreakInterval = bih * 3600 + bim * 60;
+                const bdm = parseInt(document.getElementById('fs-break-duration-m')?.value) || 5;
+                const bds = parseInt(document.getElementById('fs-break-duration-s')?.value) || 0;
+                breakDuration = bdm * 60 + bds;
+                if (autoBreakInterval <= 0) { toast('Set a break interval greater than 0', 'err'); return; }
+                if (breakDuration <= 0) { toast('Set a break duration greater than 0', 'err'); return; }
+            } else {
+                const bdm = parseInt(document.getElementById('fs-manual-break-m')?.value) || 5;
+                const bds = parseInt(document.getElementById('fs-manual-break-s')?.value) || 0;
+                breakDuration = bdm * 60 + bds;
+            }
+            const task = taskId ? S.tasks.find(t => t.id === taskId) : null;
+
+            S.focusTimer = {
+                taskId: taskId || null,
+                taskTitle: task ? task.title : null,
+                subjectId: subjId || null,
+                xpReward,
+                workTotalSeconds: totalSeconds,
+                workRemaining: totalSeconds,
+                breakDuration,
+                autoBreakEnabled,
+                autoBreakInterval,
+                workSinceLastBreak: 0,
+                mode: 'work',
+                breakRemaining: 0,
+                paused: false,
+                minimized: false,
+            };
+            if (_focusInterval) clearInterval(_focusInterval);
+            _focusInterval = setInterval(tickFocusTimer, 1000);
+            renderContent();
+        };
+
+        function tickFocusTimer() {
+            const ft = S.focusTimer;
+            if (!ft || ft.paused) return;
+            let structuralChange = false;
+            if (ft.mode === 'work') {
+                ft.workRemaining--;
+                ft.workSinceLastBreak++;
+                if (ft.workRemaining <= 0) { finishFocusSession(true); return; }
+                if (ft.autoBreakEnabled && ft.workSinceLastBreak >= ft.autoBreakInterval) {
+                    ft.mode = 'break';
+                    ft.breakRemaining = ft.breakDuration;
+                    ft.workSinceLastBreak = 0;
+                    playBreakDing();
+                    structuralChange = true;
+                }
+            } else {
+                ft.breakRemaining--;
+                if (ft.breakRemaining <= 0) { ft.mode = 'work'; playBreakDing(); structuralChange = true; }
+            }
+            updateFocusUI(structuralChange);
+        }
+
+        function updateFocusUI(forceFullRedraw = false) {
+            const ft = S.focusTimer;
+            if (!ft) return;
+            const expanded = document.getElementById('focus-expanded-timer');
+            if (expanded) {
+                if (forceFullRedraw) {
+                    expanded.outerHTML = renderFocusActiveSession();
+                } else {
+                    const isBreak = ft.mode === 'break';
+                    const remaining = isBreak ? ft.breakRemaining : ft.workRemaining;
+                    const total = isBreak ? ft.breakDuration : ft.workTotalSeconds;
+                    const displayEl = document.getElementById('focus-timer-display');
+                    if (displayEl) displayEl.textContent = fmtHMS(remaining);
+                    const ring = document.getElementById('focus-progress-fg');
+                    if (ring) {
+                        const r = parseFloat(ring.dataset.radius);
+                        const circ = 2 * Math.PI * r;
+                        const pct = total > 0 ? ((total - remaining) / total) : 0;
+                        ring.style.strokeDashoffset = circ - pct * circ;
+                    }
+                }
+            }
+            renderFocusWidgetRoot();
+        }
+
+        const XP_PER_HOUR = 360;
+        function computeFocusXP(totalSeconds) { return Math.round((totalSeconds / 3600) * XP_PER_HOUR); }
+
+        window.updateFocusXPPreview = function() {
+            const h = parseInt(document.getElementById('fs-hours')?.value) || 0;
+            const m = parseInt(document.getElementById('fs-minutes')?.value) || 0;
+            const s = parseInt(document.getElementById('fs-seconds')?.value) || 0;
+            const el = document.getElementById('fs-xp-preview');
+            if (el) el.textContent = `${computeFocusXP(h*3600 + m*60 + s)} XP`;
+        };
+
+        window.toggleFocusPause = function() {
+            if (!S.focusTimer) return;
+            S.focusTimer.paused = !S.focusTimer.paused;
+            updateFocusUI(true);
+        };
+
+        window.takeFocusBreak = function() {
+            const ft = S.focusTimer;
+            if (!ft || ft.mode === 'break') return;
+            ft.mode = 'break';
+            ft.breakRemaining = ft.breakDuration;
+            ft.workSinceLastBreak = 0;
+            updateFocusUI(true);
+        };
+
+        window.skipFocusBreak = function() {
+            const ft = S.focusTimer;
+            if (!ft || ft.mode !== 'break') return;
+            ft.mode = 'work';
+            playBreakDing();
+            updateFocusUI(true);
+        };
+
+        window.stopFocusTimer = function() {
+            showModal('Stop Focus Session?', `<div class="space-y-4">
+                <div class="text-sm text-txt-2">This will end your session early. No bonus XP will be awarded for this session.</div>
+                <div class="flex gap-2">
+                    <button class="btn btn-ghost flex-1" onclick="closeModal()">Keep Going</button>
+                    <button class="btn btn-danger flex-1" onclick="confirmStopFocusTimer()">Stop Session</button>
+                </div>
+            </div>`);
+        };
+        window.confirmStopFocusTimer = function() {
+            if (_focusInterval) { clearInterval(_focusInterval); _focusInterval = null; }
+            S.focusTimer = null;
+            closeModal();
+            toast('Focus session stopped', 'info');
+            renderFocusWidgetRoot();
+            renderContent();
+        };
+
+        window.toggleFocusMinimize = function() {
+            if (!S.focusTimer) return;
+            S.focusTimer.minimized = !S.focusTimer.minimized;
+            renderFocusWidgetRoot();
+            if (S.page === 'focus') renderContent();
+        };
+
+        window.addFocusPreset = function() {
+            const fsHours = document.getElementById('fs-hours');
+            const prefill = fsHours ? {
+                h: fsHours.value, m: document.getElementById('fs-minutes').value, s: document.getElementById('fs-seconds').value,
+                task: document.getElementById('fs-task').value, subj: document.getElementById('fs-subj').value,
+                autobreak: document.getElementById('fs-autobreak').checked,
+                bih: document.getElementById('fs-break-interval-h')?.value, bim: document.getElementById('fs-break-interval-m')?.value,
+                bdm: document.getElementById('fs-break-duration-m')?.value, bds: document.getElementById('fs-break-duration-s')?.value,
+            } : null;
+            showModal('Save as Preset Timer', `<div class="space-y-3">
+                <div><label>Name</label><input id="fp-name" placeholder="Deep Work Block"></div>
+                <div><label>Task (optional)</label><select id="fp-task"><option value="">None</option>${S.tasks.filter(t=>t.status!=='DONE').map(t=>`<option value="${t.id}" ${prefill&&prefill.task===t.id?'selected':''}>${escHtml(t.title)}</option>`).join('')}</select></div>
+                <div><label>Subject (optional)</label><select id="fp-subj"><option value="">None</option>${S.subjects.map(s=>`<option value="${s.id}" ${prefill&&prefill.subj===s.id?'selected':''}>${escHtml(s.name)}</option>`).join('')}</select></div>
+                <div>
+                    <label>Duration</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div><input id="fp-hours" type="number" min="0" max="23" value="${prefill?prefill.h:0}" placeholder="HH"></div>
+                        <div><input id="fp-minutes" type="number" min="0" max="59" value="${prefill?prefill.m:25}" placeholder="MM"></div>
+                        <div><input id="fp-seconds" type="number" min="0" max="59" value="${prefill?prefill.s:0}" placeholder="SS"></div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 pt-1">
+                    <input type="checkbox" id="fp-autobreak" class="modal-checkbox" ${prefill&&prefill.autobreak?'checked':''}>
+                    <label class="mb-0 cursor-pointer" onclick="document.getElementById('fp-autobreak').click()">Add regular breaks automatically</label>
+                </div>
+                <div id="fp-autobreak-fields" class="${prefill&&prefill.autobreak?'':'hidden'} space-y-2">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div><label>Break every (HH:MM)</label><div class="grid grid-cols-2 gap-2"><input id="fp-break-interval-h" type="number" min="0" max="23" value="${prefill?(prefill.bih||0):0}"><input id="fp-break-interval-m" type="number" min="0" max="59" value="${prefill?(prefill.bim||25):25}"></div></div>
+                        <div><label>Break length (MM:SS)</label><div class="grid grid-cols-2 gap-2"><input id="fp-break-duration-m" type="number" min="0" max="59" value="${prefill?(prefill.bdm||5):5}"><input id="fp-break-duration-s" type="number" min="0" max="59" value="${prefill?(prefill.bds||0):0}"></div></div>
+                    </div>
+                </div>
+                <button class="btn btn-accent w-full" onclick="saveFocusPreset()">Save Preset</button>
+            </div>`);
+            setTimeout(() => {
+                document.getElementById('fp-autobreak').addEventListener('change', function() {
+                    document.getElementById('fp-autobreak-fields').classList.toggle('hidden', !this.checked);
+                });
+            }, 0);
+        };
+
+        window.saveFocusPreset = async function() {
+            const name = document.getElementById('fp-name').value.trim();
+            if (!name) { toast('Name is required', 'err'); return; }
+            const h = parseInt(document.getElementById('fp-hours').value) || 0;
+            const m = parseInt(document.getElementById('fp-minutes').value) || 0;
+            const s = parseInt(document.getElementById('fp-seconds').value) || 0;
+            const duration = h*3600 + m*60 + s;
+            if (duration <= 0) { toast('Set a duration greater than 0', 'err'); return; }
+            const autoBreak = document.getElementById('fp-autobreak').checked;
+            let breakInterval = null, breakDuration = 300;
+            if (autoBreak) {
+                const bih = parseInt(document.getElementById('fp-break-interval-h').value) || 0;
+                const bim = parseInt(document.getElementById('fp-break-interval-m').value) || 0;
+                breakInterval = bih*3600 + bim*60;
+                const bdm = parseInt(document.getElementById('fp-break-duration-m').value) || 5;
+                const bds = parseInt(document.getElementById('fp-break-duration-s').value) || 0;
+                breakDuration = bdm*60 + bds;
+            }
+            try {
+                const p = await db.insert('focus_presets', {
+                    user_id: S.user.id, name,
+                    task_id: document.getElementById('fp-task').value || null,
+                    subject_id: document.getElementById('fp-subj').value || null,
+                    duration_seconds: duration,
+                    auto_break_enabled: autoBreak,
+                    auto_break_interval_seconds: breakInterval,
+                    break_duration_seconds: breakDuration
+                });
+                S.focusPresets.push(p);
+                closeModal();
+                renderContent();
+                toast('Preset saved', 'ok');
+            } catch(e) { toast('Failed to save preset', 'err'); }
+        };
+
+        window.deleteFocusPreset = async function(id) {
+            try { await db.remove('focus_presets', id); S.focusPresets = S.focusPresets.filter(p => p.id !== id); renderContent(); toast('Preset deleted', 'ok'); } catch(e) { toast('Failed to delete preset', 'err'); }
+        };
+
+        window.playFocusPreset = function(id) {
+            if (S.focusTimer) { toast('Finish or stop your current session first', 'err'); return; }
+            const p = S.focusPresets.find(x => x.id === id);
+            if (!p) return;
+            const task = p.task_id ? S.tasks.find(t => t.id === p.task_id) : null;
+            S.focusTimer = {
+                taskId: p.task_id || null, taskTitle: task ? task.title : null, subjectId: p.subject_id || null,
+                xpReward: computeFocusXP(p.duration_seconds),
+                workTotalSeconds: p.duration_seconds, workRemaining: p.duration_seconds,
+                breakDuration: p.break_duration_seconds || 300,
+                autoBreakEnabled: p.auto_break_enabled, autoBreakInterval: p.auto_break_interval_seconds || 0,
+                workSinceLastBreak: 0, mode: 'work', breakRemaining: 0, paused: false, minimized: false,
+            };
+            if (_focusInterval) clearInterval(_focusInterval);
+            _focusInterval = setInterval(tickFocusTimer, 1000);
+            navigate('focus');
+            renderContent();
+        };
+
+        function renderFocusPresets() {
+            return `<div class="bg-surface border border-border rounded-lg p-4">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="text-sm font-semibold">Saved Timers</div>
+                    <button class="btn btn-ghost btn-sm" onclick="addFocusPreset()">${IC.plus} New</button>
+                </div>
+                <div class="${S.focusPresets.length ? 'divide-y divide-border' : ''}">
+                    ${S.focusPresets.length ? S.focusPresets.map(p => `
+                        <div class="flex items-center justify-between py-2.5 gap-2">
+                            <div class="min-w-0">
+                                <div class="text-xs font-medium truncate">${escHtml(p.name)}</div>
+                                <div class="text-[10px] text-txt-3 tabular mt-0.5">${fmtHMS(p.duration_seconds)} · +${computeFocusXP(p.duration_seconds)}XP</div>
+                            </div>
+                            <div class="flex items-center gap-1 flex-shrink-0">
+                                <button class="btn btn-accent btn-sm" onclick="playFocusPreset('${p.id}')">${IC.play}</button>
+                                <button class="btn btn-ghost btn-sm hover:!text-danger hover:!border-danger" onclick="deleteFocusPreset('${p.id}')">${IC.trash}</button>
+                            </div>
+                        </div>`).join('') : emptyState('NO SAVED TIMERS', 'Save a timer to reuse it anytime.')}
+                </div>
+            </div>`;
+        }
+
+        window.quickStartFocus = function(minutes) {
+            if (S.focusTimer) { toast('Finish or stop your current session first', 'err'); return; }
+            const totalSeconds = minutes * 60;
+            S.focusTimer = {
+                taskId: null, taskTitle: null, subjectId: null,
+                xpReward: computeFocusXP(totalSeconds),
+                workTotalSeconds: totalSeconds, workRemaining: totalSeconds,
+                breakDuration: 300, autoBreakEnabled: false, autoBreakInterval: 0,
+                workSinceLastBreak: 0, mode: 'work', breakRemaining: 0, paused: false, minimized: false,
+            };
+            if (_focusInterval) clearInterval(_focusInterval);
+            _focusInterval = setInterval(tickFocusTimer, 1000);
+            renderContent();
+        };
+
+        async function finishFocusSession(completed) {
+            const ft = S.focusTimer;
+            if (_focusInterval) { clearInterval(_focusInterval); _focusInterval = null; }
+            playFocusDing();
+            if (completed) {
+                try {
+                    const session = await db.insert('focus_sessions', {
+                        user_id: S.user.id, subject_id: ft.subjectId, task_id: ft.taskId,
+                        duration_minutes: Math.round(ft.workTotalSeconds / 60), xp_awarded: ft.xpReward, completed_at: new Date().toISOString()
+                    });
+                    S.focusSessions.push(session);
+                    const oldLevel = level();
+                    const xp = await db.insert('xp_transactions', { user_id: S.user.id, amount: ft.xpReward, source_type: 'focus_session', source_id: session.id, description: ft.taskTitle ? `Focus: ${ft.taskTitle}` : 'Focus session completed' });
+                    S.xpTransactions.push(xp);
+                    if (level() > oldLevel) toast(`Level Up! You reached Level ${level()}`, 'ok');
+                    toast('Focus session complete! XP awarded.', 'ok');
+                } catch (e) { console.error('Failed to log focus session', e); toast('Session complete, but failed to save XP', 'err'); }
+            }
+            S.focusTimer = null;
+            renderFocusWidgetRoot();
+            renderContent();
+        }
+
+        // ---------- Focus page rendering ----------
+        function renderFocusMiniWidget() {
+            const ft = S.focusTimer;
+            if (!ft || !ft.minimized) return '';
+            const isBreak = ft.mode === 'break';
+            const remaining = isBreak ? ft.breakRemaining : ft.workRemaining;
+            return `<div id="focus-mini-widget" class="fixed bottom-4 right-4 z-40 bg-surface border border-border-2 rounded-lg px-4 py-3 flex items-center gap-3" style="box-shadow:0 12px 28px rgba(0,0,0,0.35)">
+                <div class="w-2 h-2 rounded-full flex-shrink-0 ${isBreak ? 'bg-warn' : 'bg-accent'}" style="${ft.paused ? '' : 'animation: pulse 2s infinite;'}"></div>
+                <div>
+                    <div class="text-[10px] text-txt-3 uppercase tracking-wider">${isBreak ? 'Break' : (ft.taskTitle ? escHtml(ft.taskTitle) : 'Focus')}</div>
+                    <div class="text-sm font-semibold tabular">${fmtHMS(remaining)}</div>
+                </div>
+                <button class="btn btn-ghost btn-sm" onclick="toggleFocusPause()">${ft.paused ? IC.play : IC.pause}</button>
+                <button class="btn btn-ghost btn-sm" onclick="toggleFocusMinimize()">${IC.expand}</button>
+            </div>`;
+        }
+
+        function renderFocusWidgetRoot() {
+            const root = document.getElementById('focus-widget-root');
+            if (root) root.innerHTML = renderFocusMiniWidget();
+        }
+
+        function renderFocusRing(percent, size = 240, sw = 8) {
+            const r = (size - sw) / 2;
+            const circ = 2 * Math.PI * r;
+            const offset = circ - (Math.max(0, Math.min(100, percent)) / 100) * circ;
+            const cx = size / 2, cy = size / 2;
+            return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+                <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--c-border)" stroke-width="${sw}"/>
+                <circle id="focus-progress-fg" data-radius="${r}" cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--c-accent)" stroke-width="${sw}" stroke-dasharray="${circ}" stroke-dashoffset="${offset}" stroke-linecap="round" transform="rotate(-90 ${cx} ${cy})" style="transition:none"/>
+            </svg>`;
+        }
+
+        function renderFocusActiveSession() {
+            const ft = S.focusTimer;
+            const isBreak = ft.mode === 'break';
+            const remaining = isBreak ? ft.breakRemaining : ft.workRemaining;
+            const total = isBreak ? ft.breakDuration : ft.workTotalSeconds;
+            const pct = total > 0 ? Math.round(((total - remaining) / total) * 100) : 0;
+            return `<div id="focus-expanded-timer" class="page-enter flex flex-col items-center pt-6">
+                <div class="text-[10px] font-semibold tracking-[0.2em] uppercase ${isBreak ? 'text-warn' : 'text-accent'} mb-2">${isBreak ? 'On a Break' : (ft.taskTitle ? escHtml(ft.taskTitle) : 'Focus Session')}</div>
+                <div class="relative flex items-center justify-center mb-6" style="width:240px;height:240px">
+                    ${renderFocusRing(pct, 240, 8)}
+                    <span id="focus-timer-display" class="absolute text-4xl font-semibold tabular">${fmtHMS(remaining)}</span>
+                </div>
+                <div class="flex items-center gap-2 mb-3 flex-wrap justify-center">
+                    <button class="btn btn-ghost spring-btn" onclick="toggleFocusPause()">${ft.paused ? IC.play : IC.pause} ${ft.paused ? 'Resume' : 'Pause'}</button>
+                    ${!isBreak ? `<button class="btn btn-ghost spring-btn" onclick="takeFocusBreak()">${IC.coffee} Take a Break</button>` : `<button class="btn btn-ghost spring-btn" onclick="skipFocusBreak()">${IC.arrow} Skip Break</button>`}
+                    <button class="btn btn-ghost spring-btn" onclick="toggleFocusMinimize()">${IC.minimize} Minimize</button>
+                </div>
+                <button class="btn btn-danger btn-sm" onclick="stopFocusTimer()">${IC.x} Stop Session</button>
+                ${ft.autoBreakEnabled ? `<div class="text-[10px] text-txt-3 mt-4">Auto-break every ${fmtHMS(ft.autoBreakInterval)} of focus · ${fmtHMS(ft.breakDuration)} break</div>` : ''}
+            </div>`;
+        }
+
+        function renderFocusHistory() {
+            if (!S.focusSessions.length) return '';
+            const recent = [...S.focusSessions].sort((a,b) => b.completed_at.localeCompare(a.completed_at)).slice(0, 5);
+            return `<div>${sectionTitle('RECENT SESSIONS')}<div class="bg-surface border border-border rounded-lg p-3 divide-y divide-border">
+                ${recent.map(s => {
+                    const task = s.task_id ? S.tasks.find(t => t.id === s.task_id) : null;
+                    const subj = s.subject_id ? S.subjects.find(x => x.id === s.subject_id) : null;
+                    return `<div class="flex items-center justify-between py-2">
+                        <div>
+                            <div class="text-xs font-medium">${task ? escHtml(task.title) : (subj ? escHtml(subj.name) : 'Focus Session')}</div>
+                            <div class="text-[10px] text-txt-3">${s.duration_minutes} min · ${fmtDateTime(s.completed_at)}</div>
+                        </div>
+                        <span class="text-xs text-accent tabular">+${s.xp_awarded}XP</span>
+                    </div>`;
+                }).join('')}
+            </div></div>`;
+        }
+
+        function renderFocusSetup() {
+            const pendingTasks = S.tasks.filter(t => t.status !== 'DONE');
+            const prefillTask = S.focusPrefillTask;
+            const prefillSubject = S.focusPrefillSubject || (prefillTask ? (S.tasks.find(t => t.id === prefillTask)?.subject_id) : null);
+            S.focusPrefillTask = null; S.focusPrefillSubject = null;
+            const defaultSeconds = 25 * 60;
+            return `<div class="page-enter max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-5">
+                <div class="lg:col-span-2 space-y-4">
+                    <div>
+                        <div class="text-sm font-semibold">Focus</div>
+                        <div class="text-xs text-txt-3 mt-1">Pick a task, set your time, and lock in.</div>
+                    </div>
+                    <div class="bg-surface border border-border rounded-lg p-4" data-tour="quick-start">
+                        <div class="text-sm font-semibold mb-1">Quick Start</div>
+                        <div class="text-xs text-txt-3 mb-3">Jump straight into a focus block — no setup needed.</div>
+                        <div class="flex flex-wrap gap-2">
+                            <button class="btn btn-ghost spring-btn" onclick="quickStartFocus(15)">15 min</button>
+                            <button class="btn btn-ghost spring-btn" onclick="quickStartFocus(25)">25 min</button>
+                            <button class="btn btn-ghost spring-btn" onclick="quickStartFocus(45)">45 min</button>
+                            <button class="btn btn-ghost spring-btn" onclick="quickStartFocus(60)">60 min</button>
+                        </div>
+                    </div>
+                    <div class="bg-surface border border-border rounded-lg p-5 space-y-3">
+                        <div class="text-sm font-semibold">Custom Session</div>
+                        <div><label>Task (optional)</label><select id="fs-task" onchange="onFocusTaskChange(this.value)">
+                            <option value="">No specific task</option>
+                            ${pendingTasks.map(t => `<option value="${t.id}" data-subject="${t.subject_id||''}" ${t.id===prefillTask?'selected':''}>${escHtml(t.title)}</option>`).join('')}
+                        </select></div>
+                        <div><label>Subject (optional)</label><select id="fs-subj">
+                            <option value="">None</option>
+                            ${S.subjects.map(s => `<option value="${s.id}" ${s.id===prefillSubject?'selected':''}>${escHtml(s.name)}</option>`).join('')}
+                        </select></div>
+                        <div>
+                            <label>Duration</label>
+                            <div class="grid grid-cols-3 gap-2">
+                                <div><input id="fs-hours" type="number" min="0" max="23" value="0" placeholder="HH" oninput="updateFocusXPPreview()"><div class="text-[10px] text-txt-3 text-center mt-1">Hours</div></div>
+                                <div><input id="fs-minutes" type="number" min="0" max="59" value="25" placeholder="MM" oninput="updateFocusXPPreview()"><div class="text-[10px] text-txt-3 text-center mt-1">Minutes</div></div>
+                                <div><input id="fs-seconds" type="number" min="0" max="59" value="0" placeholder="SS" oninput="updateFocusXPPreview()"><div class="text-[10px] text-txt-3 text-center mt-1">Seconds</div></div>
+                            </div>
+                        </div>
+                        <div class="bg-surface-2 border border-border rounded-md px-3 py-2 flex items-center justify-between">
+                            <span class="text-xs text-txt-3">XP for this session (350/hr)</span>
+                            <span id="fs-xp-preview" class="text-sm font-semibold text-accent tabular">${computeFocusXP(defaultSeconds)} XP</span>
+                        </div>
+                        <div class="border-t border-border pt-3">
+                            <div class="flex items-center gap-2">
+                                <input type="checkbox" id="fs-autobreak" class="modal-checkbox" onchange="toggleAutoBreakFields(this.checked)">
+                                <label class="mb-0 cursor-pointer" onclick="document.getElementById('fs-autobreak').click()">Add regular breaks automatically</label>
+                            </div>
+                            <div id="fs-autobreak-fields" class="hidden mt-2 space-y-2">
+                                <div>
+                                    <label>Break every</label>
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <div><input id="fs-break-interval-h" type="number" min="0" max="23" value="0" placeholder="HH"><div class="text-[10px] text-txt-3 text-center mt-1">Hours</div></div>
+                                        <div><input id="fs-break-interval-m" type="number" min="0" max="59" value="25" placeholder="MM"><div class="text-[10px] text-txt-3 text-center mt-1">Minutes</div></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label>Break duration</label>
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <div><input id="fs-break-duration-m" type="number" min="0" max="59" value="5" placeholder="MM"></div>
+                                        <div><input id="fs-break-duration-s" type="number" min="0" max="59" value="0" placeholder="SS"></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="fs-manual-break-fields" class="mt-2 space-y-1">
+                                <label>Manual break length (used when you tap "Take a Break")</label>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div><input id="fs-manual-break-m" type="number" min="0" max="59" value="5" placeholder="MM"></div>
+                                    <div><input id="fs-manual-break-s" type="number" min="0" max="59" value="0" placeholder="SS"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex gap-2">
+                            <button class="btn btn-accent flex-1 spring-btn" onclick="beginFocusSetup()">${IC.timer} Start Focus Session</button>
+                            <button class="btn btn-ghost spring-btn" onclick="addFocusPreset()" title="Save as preset">${IC.save}</button>
+                        </div>
+                    </div>
+                </div>
+                    <div class="space-y-4">
+                        <div class="invisible">
+                            <div class="text-sm font-semibold">&nbsp;</div>
+                            <div class="text-xs mt-1">&nbsp;</div>
+                        </div>
+                        ${renderFocusPresets()}
+                        ${renderFocusHistory()}
+                    </div>
+            </div>`;
+        }
+
+        function renderFocus() {
+            const ft = S.focusTimer;
+            if (ft && !ft.minimized) return renderFocusActiveSession();
+            if (ft && ft.minimized) {
+                return `<div class="page-enter max-w-lg mx-auto text-center py-16">
+                    <div class="text-sm text-txt-2 mb-3">Your focus session is minimized.</div>
+                    <button class="btn btn-accent spring-btn" onclick="toggleFocusMinimize()">${IC.expand} Show Timer</button>
+                </div>`;
+            }
+            return renderFocusSetup();
+        }
 
         const IC = {
             layout: `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>`,
@@ -548,6 +1186,13 @@
             menu: `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>`,
             star: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
             alert: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>`,
+            timer: `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/></svg>`,
+            play: `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 3 20 12 6 21 6 3"/></svg>`,
+            pause: `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>`,
+            coffee: `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" x2="6" y1="1" y2="4"/><line x1="10" x2="10" y1="1" y2="4"/><line x1="14" x2="14" y1="1" y2="4"/></svg>`,
+            minimize: `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`,
+            expand: `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>`,
+            save: `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>`,
         };
 
         // ==========================================================
@@ -578,10 +1223,10 @@
         async function loadAllData(retryCount = 0) {
             S.loading = true;
             try {
-                const [profile, subjects, tasks, habits, hCompletions, resources, rewards, redemptions, xpTrans] = await Promise.all([
-                    db.getProfile(), db.getAll('subjects', 'name', true), db.getAll('tasks', 'created_at'), db.getAll('habits', 'name', true), db.getHabitCompletions(), db.getAll('resources', 'created_at'), db.getAll('rewards', 'xp_cost', true), db.getRedemptions(), db.getAll('xp_transactions', 'created_at'),
-                ]);
-                S.subjects = subjects; S.tasks = tasks; S.habits = habits; S.habitCompletions = hCompletions; S.resources = resources; S.rewards = rewards; S.redemptions = redemptions; S.xpTransactions = xpTrans;
+            const [profile, subjects, tasks, habits, hCompletions, resources, rewards, redemptions, xpTrans, focusSessions] = await Promise.all([
+                db.getProfile(), db.getAll('subjects', 'name', true), db.getAll('tasks', 'created_at'), db.getAll('habits', 'name', true), db.getHabitCompletions(), db.getAll('resources', 'created_at'), db.getAll('rewards', 'xp_cost', true), db.getRedemptions(), db.getAll('xp_transactions', 'created_at'), db.getAll('focus_sessions', 'completed_at'),
+            ]);
+            S.subjects = subjects; S.tasks = tasks; S.habits = habits; S.habitCompletions = hCompletions; S.resources = resources; S.rewards = rewards; S.redemptions = redemptions; S.xpTransactions = xpTrans; S.focusSessions = focusSessions;
                 if (profile) {
                     S.profile = profile;
                 } else {
@@ -752,13 +1397,16 @@
         const TOUR_STEPS = [
             { title: 'Welcome to Study Quest', desc: "Quick tour of how everything fits together — takes about a minute.", page: null, selector: null },
             { title: 'Your Command Center', desc: 'Track your level and XP at a glance — this grows every time you complete tasks and habits.', page: 'dashboard', selector: '[data-tour="stat-level"]' },
-            { title: "Today's Focus", desc: "Overdue, due-today and upcoming tasks all surface here so nothing slips through.", page: 'dashboard', selector: '[data-tour="today-panel"]', mobileFallback: '[data-tour="nav-dashboard"]' },
+            { title: "Today's Focus", desc: "Overdue, due-today and upcoming tasks all surface here so nothing slips through.", page: 'dashboard', selector: '[data-tour="nav-dashboard"]', mobileFallback: '[data-tour="bottom-nav-dashboard"]' },
 
             { title: 'Subjects', desc: 'This tab organizes your studies by subject.', page: 'subjects', selector: '[data-tour="nav-subjects"]', mobileFallback: '[data-tour="bottom-nav-subjects"]' },
             { title: 'Add a Subject', desc: 'Each subject tracks its own progress and XP separately.', page: 'subjects', selector: '[data-tour="add-subject-btn"]' },
 
             { title: 'Tasks', desc: 'This tab holds everything you need to get done.', page: 'tasks', selector: '[data-tour="nav-tasks"]', mobileFallback: '[data-tour="bottom-nav-tasks"]' },
             { title: 'Add a Task', desc: 'Set due dates, priority, and an XP reward for each task.', page: 'tasks', selector: '[data-tour="add-task-btn"]' },
+
+            { title: 'Focus', desc: 'This tab is for locking in with timed study sessions.', page: 'focus', selector: '[data-tour="nav-focus"]', mobileFallback: '[data-tour="bottom-nav-focus"]' },
+            { title: 'Start a Session', desc: 'Jump into a quick timer or set up a custom one with breaks — you earn XP for every session.', page: 'focus', selector: '[data-tour="quick-start"]' },
 
             { title: 'Habits', desc: 'This tab is for things you want to do every day.', page: 'habits', selector: '[data-tour="nav-habits"]', mobileFallback: '[data-tour="bottom-nav-habits"]' },
             { title: 'Add a Habit', desc: 'Daily habits build streaks — consistency is rewarded just like one-off tasks.', page: 'habits', selector: '[data-tour="add-habit-btn"]' },
@@ -886,14 +1534,8 @@
                 ring.style.opacity = hasRing ? '1' : '0';
 
                 let cardTop, cardLeft;
-                if (targetEl) {
-                    cardTop = top + height + 14;
-                    if (cardTop + 170 > vh) cardTop = Math.max(top - 14 - 170, 10);
-                    cardLeft = Math.min(Math.max(left, 12), vw - cardWidth - 12);
-                } else {
-                    cardTop = vh / 2 - 90;
-                    cardLeft = vw / 2 - cardWidth / 2;
-                }
+                cardTop = vh / 2 - 90;
+                cardLeft = vw / 2 - cardWidth / 2;
 
                 // The card frame always glides to its new spot immediately — that's the "swish."
                 card.style.top = cardTop + 'px';
@@ -1037,6 +1679,7 @@
                         <span class="text-[10px] text-accent tabular">+${task.xp_reward}XP</span>
                     </div>
                 </div>
+                <button class="btn btn-ghost btn-sm opacity-0 group-hover:opacity-100 transition-opacity" onclick="startFocusSession('${task.subject_id||''}','${task.id}')" title="Focus">${IC.timer}</button>
                 ${!compact ? `<div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                     <button class="btn btn-ghost btn-sm" onclick="editTask('${task.id}')" title="Edit">${IC.edit}</button>
                     <button class="btn btn-ghost btn-sm hover:!text-danger hover:!border-danger" onclick="deleteTask('${task.id}')" title="Delete">${IC.trash}</button>
@@ -1071,6 +1714,7 @@
             { id: 'dashboard', label: 'Dashboard', icon: IC.layout }, 
             { id: 'subjects', label: 'Subjects', icon: IC.book }, 
             { id: 'tasks', label: 'Tasks', icon: IC.checksq }, 
+            { id: 'focus', label: 'Focus', icon: IC.timer },
             { id: 'habits', label: 'Habits', icon: IC.repeat }, 
             { id: 'resources', label: 'Resources', icon: IC.file }, 
             { id: 'rewards', label: 'Rewards', icon: IC.gift }, 
@@ -1356,6 +2000,7 @@
                         </div>
                     </div>
                     <div class="flex items-center gap-1">
+                        <button class="btn btn-ghost btn-sm" onclick="startFocusSession('${subj.id}','')">${IC.timer} Focus</button>
                         <button class="btn btn-ghost btn-sm" onclick="editSubject('${subj.id}')">${IC.edit} Edit</button>
                         <button class="btn btn-danger btn-sm" onclick="deleteSubject('${subj.id}')">${IC.trash} Delete</button>
                     </div>
@@ -1415,7 +2060,13 @@
             if (S.taskSort === 'due_date') tasks.sort((a,b) => (a.due_date||'z').localeCompare(b.due_date||'z'));
             else if (S.taskSort === 'priority') { const p = {HIGH:0,MEDIUM:1,LOW:2}; tasks.sort((a,b) => p[a.priority] - p[b.priority]); }
             else tasks.sort((a,b) => b.created_at.localeCompare(a.created_at));
-            return `<div class="bg-surface border border-border rounded-lg p-3">${tasks.length ? tasks.map(t => taskItem(t)).join('') : emptyState('NO TASKS', 'Create your first task.')}</div>`;
+            if (!tasks.length) return `<div class="bg-surface border border-border rounded-lg p-3">${emptyState('NO TASKS', 'Create your first task.')}</div>`;
+            const pending = tasks.filter(t => t.status !== 'DONE');
+            const completed = tasks.filter(t => t.status === 'DONE');
+            return `<div class="space-y-4">
+                <div class="bg-surface border border-border rounded-lg p-3">${pending.length ? pending.map(t => taskItem(t)).join('') : emptyState('ALL CLEAR', 'No pending tasks.')}</div>
+                ${completed.length ? `<div>${sectionTitle('COMPLETED')}<div class="bg-surface border border-border rounded-lg p-3">${completed.map(t => taskItem(t)).join('')}</div></div>` : ''}
+            </div>`;
         }
 
         // ---------- Habit tracker ----------
@@ -1742,6 +2393,13 @@
                         <div class="text-sm font-semibold text-txt-2">Danger Zone</div>
                         <button class="btn btn-danger btn-sm" onclick="confirmResetProgress()">Reset Progress to Level 1</button>
                     </div>
+                    <div class="bg-surface border border-border rounded-lg p-5 space-y-3">
+                        <div class="text-sm font-semibold text-txt-2">Notifications</div>
+                        <div class="text-xs text-txt-3">Get a browser notification when a task's due date arrives (tab must be open).</div>
+                        ${('Notification' in window) && Notification.permission === 'granted' && localStorage.getItem('sq_notifications_enabled') === '1'
+                            ? `<button class="btn btn-ghost btn-sm" onclick="disableTaskNotifications()">Disable Notifications</button>`
+                            : `<button class="btn btn-accent btn-sm" onclick="enableTaskNotifications()">Enable Due-Date Notifications</button>`}
+                    </div>
                 </div>
             </div>`;
         }
@@ -1788,7 +2446,7 @@
         function renderApp() {
             const page = S.page === 'subject' ? 'subjectDetail' : S.page;
             const pages = {
-                dashboard: renderDashboard, subjects: renderSubjects, subjectDetail: renderSubjectDetail, tasks: renderTasks, habits: renderHabits, resources: renderResources, rewards: renderRewards, progress: renderProgress, settings: renderSettings
+                dashboard: renderDashboard, subjects: renderSubjects, subjectDetail: renderSubjectDetail, tasks: renderTasks, focus: renderFocus, habits: renderHabits, resources: renderResources, rewards: renderRewards, progress: renderProgress, settings: renderSettings
             };
             const content = S.loading ? `<div class="space-y-3">${loadingSkeleton(6)}</div>` : (pages[page] || renderDashboard)();
             return `
@@ -1867,7 +2525,7 @@
             const main = document.querySelector('main');
             if (!main || !S.session) return render();
             const page = S.page === 'subject' ? 'subjectDetail' : S.page;
-            const pages = { dashboard: renderDashboard, subjects: renderSubjects, subjectDetail: renderSubjectDetail, tasks: renderTasks, habits: renderHabits, resources: renderResources, rewards: renderRewards, progress: renderProgress, settings: renderSettings };
+            const pages = { dashboard: renderDashboard, subjects: renderSubjects, subjectDetail: renderSubjectDetail, tasks: renderTasks, focus: renderFocus, habits: renderHabits, resources: renderResources, rewards: renderRewards, progress: renderProgress, settings: renderSettings };
             const contentEl = document.getElementById('app-content');
             if (contentEl) { contentEl.innerHTML = S.loading ? loadingSkeleton(4) : (pages[page] || renderDashboard)(); }
             requestAnimationFrame(() => positionThemeTabIndicator(true));
@@ -2720,6 +3378,7 @@
             const fileInput = document.getElementById('file-input');
             if (fileInput) fileInput.value = '';
             S.resources.push(...uploadedResources);
+            closeModal();
             render();
             toast(`${successCount} file${successCount > 1 ? 's' : ''} uploaded successfully!`, 'ok');
         };
@@ -2872,6 +3531,9 @@
                     S.session = session;
                     await loadAllData();
                     if (S.subjects.length || S.tasks.length || S.habits.length) S.onboardStep = 4;
+                    if (localStorage.getItem('sq_notifications_enabled') === '1' && 'Notification' in window && Notification.permission === 'granted') {
+                        startNotificationChecks();
+                    }
                 }
             } catch (e) { console.error('Initialization error:', e); toast('Failed to connect to Supabase: ' + e.message, 'err'); }
             S.favoriteThemes = JSON.parse(localStorage.getItem('sq_fav_themes') || '[]');
