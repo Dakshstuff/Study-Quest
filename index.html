@@ -213,6 +213,39 @@
         @media (max-width: 767px) {
             .board-container { grid-template-columns: 1fr; }
         }
+
+        /* --------- Habits page + tracker ------------ */
+        .habits-page { display: flex; flex-direction: column; gap: 12px; height: calc(100vh - 180px); min-height: 400px; }
+        @media (min-width: 768px) { .habits-page { height: calc(100vh - 64px); } }
+        .habits-top { flex: 0 0 auto; display: flex; flex-direction: column; min-height: 0; }
+        .habits-bottom { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+        /* caps the visible habit list at ~4 rows, then scrolls internally */
+        .habit-list-scroll { flex: 1 1 auto; min-height: 0; max-height: 232px; overflow-y: auto; }
+        .habit-list-scroll::-webkit-scrollbar { width: 4px; }
+        .habit-list-scroll::-webkit-scrollbar-track { background: transparent; }
+        .habit-list-scroll::-webkit-scrollbar-thumb { background: var(--c-border); border-radius: 2px; }
+
+        .tracker-wrap { flex: 1 1 auto; min-height: 0; background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; }
+        .tracker-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
+        .tracker-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+        .tracker-scroll::-webkit-scrollbar-track { background: transparent; }
+        .tracker-scroll::-webkit-scrollbar-thumb { background: var(--c-border); border-radius: 3px; }
+        .tracker-table { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; font-size: 11px; }
+        .tracker-table th { position: sticky; top: 0; z-index: 2; background: var(--c-surface); border-bottom: 1px solid var(--c-border); color: var(--c-txt-3); font-weight: 500; padding: 6px 0; min-width: 26px; text-align: center; }
+        .tracker-table td { text-align: center; height: 34px; border-bottom: 1px solid var(--c-border); padding: 0; }
+        .tracker-table tbody tr:last-child td { border-bottom: none; }
+        .tracker-habit-col { position: sticky; left: 0; z-index: 3; background: var(--c-surface); text-align: left !important; padding: 0 12px !important; min-width: 148px; max-width: 168px; border-right: 1px solid var(--c-border); }
+        thead .tracker-habit-col { z-index: 4; }
+        .tracker-habit-name { display: block; font-size: 12px; color: var(--c-txt-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .tracker-total-col { position: sticky; right: 0; z-index: 3; background: var(--c-surface); border-left: 1px solid var(--c-border); min-width: 44px; color: var(--c-txt-2); font-size: 11px; padding: 0 8px !important; }
+        thead .tracker-total-col { z-index: 4; }
+        .tracker-dow { display: block; font-size: 9px; opacity: 0.55; line-height: 1.1; }
+        .tracker-day-num { display: block; line-height: 1.2; }
+        th.is-today { color: var(--c-accent); }
+        .tracker-cell { width: 16px; height: 16px; margin: 0 auto; border-radius: 4px; border: 1.5px solid var(--c-border-2); display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+        .tracker-cell.done { background: var(--c-accent); border-color: var(--c-accent); }
+        .tracker-cell.today { box-shadow: 0 0 0 2px var(--c-accent-hover); cursor: pointer; }
+        .tracker-cell.future { opacity: 0.22; }
     </style>
 </head>
 <body class="bg-bg text-txt min-h-screen">
@@ -269,6 +302,8 @@
             tourActive: false,
             tourStepIndex: 0,
             subjectViewMode: localStorage.getItem('sq_subject_view') || 'cards',
+            subjectViewMode: localStorage.getItem('sq_subject_view') || 'cards',
+            trackerMonthOffset: 0,
         };
 
         // ==========================================================
@@ -1383,16 +1418,99 @@
             return `<div class="bg-surface border border-border rounded-lg p-3">${tasks.length ? tasks.map(t => taskItem(t)).join('') : emptyState('NO TASKS', 'Create your first task.')}</div>`;
         }
 
+        // ---------- Habit tracker ----------
+        function habitDoneOn(habitId, date) {
+            return S.habitCompletions.some(c => c.habit_id === habitId && c.completed_date === date);
+        }
+
+        function trackerMonth(offset) {
+            const now = new Date();
+            const first = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+            const y = first.getFullYear(), m = first.getMonth();
+            const count = new Date(y, m + 1, 0).getDate();
+            const dowLabels = ['S','M','T','W','T','F','S'];
+            const days = [];
+            for (let i = 1; i <= count; i++) {
+                days.push({
+                    n: i,
+                    date: `${y}-${String(m + 1).padStart(2,'0')}-${String(i).padStart(2,'0')}`,
+                    dow: dowLabels[new Date(y, m, i).getDay()]
+                });
+            }
+            return { label: first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }), days };
+        }
+
+        window.changeTrackerMonth = function(dir) {
+            if (dir > 0 && S.trackerMonthOffset >= 0) return;
+            S.trackerMonthOffset += dir;
+            const panel = document.getElementById('habit-tracker-panel');
+            if (panel) panel.innerHTML = renderHabitTrackerPanel();
+        };
+
+        function renderHabitTrackerPanel() {
+            const { label, days } = trackerMonth(S.trackerMonthOffset);
+            const habits = S.habits.filter(h => h.active);
+            const today = todayStr();
+            const header = `<div class="flex items-center justify-between flex-shrink-0 mb-2">
+                <div class="text-[10px] font-semibold tracking-[0.15em] uppercase text-txt-3">HABIT TRACKER</div>
+                <div class="flex items-center gap-1">
+                    <button class="btn btn-ghost btn-sm" onclick="changeTrackerMonth(-1)">&lsaquo;</button>
+                    <span class="text-xs text-txt-2 tabular text-center" style="min-width:118px">${label}</span>
+                    <button class="btn btn-ghost btn-sm ${S.trackerMonthOffset >= 0 ? 'opacity-30' : ''}" onclick="changeTrackerMonth(1)">&rsaquo;</button>
+                </div>
+            </div>`;
+
+            if (!habits.length) {
+                return header + `<div class="tracker-wrap flex items-center justify-center">${emptyState('NO ACTIVE HABITS', 'Add a habit to start tracking.')}</div>`;
+            }
+
+            const check = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="var(--c-bg)" stroke-width="4"><polyline points="20 6 9 17 4 12"/></svg>';
+
+            const headRow = `<tr>
+                <th class="tracker-habit-col">Habit</th>
+                ${days.map(d => `<th class="${d.date === today ? 'is-today' : ''}"><span class="tracker-dow">${d.dow}</span><span class="tracker-day-num">${d.n}</span></th>`).join('')}
+                <th class="tracker-total-col">Σ</th>
+            </tr>`;
+
+            const bodyRows = habits.map(h => {
+                const total = days.filter(d => habitDoneOn(h.id, d.date)).length;
+                return `<tr>
+                    <td class="tracker-habit-col"><span class="tracker-habit-name" title="${escAttr(h.name)}">${escHtml(h.name)}</span></td>
+                    ${days.map(d => {
+                        const done = habitDoneOn(h.id, d.date);
+                        const isToday = d.date === today;
+                        const future = d.date > today;
+                        const click = (isToday && !done) ? ` onclick="toggleHabit('${h.id}')" title="Mark done"` : '';
+                        return `<td><div class="tracker-cell ${done ? 'done' : ''} ${isToday ? 'today' : ''} ${future ? 'future' : ''}"${click}>${done ? check : ''}</div></td>`;
+                    }).join('')}
+                    <td class="tracker-total-col tabular">${total}</td>
+                </tr>`;
+            }).join('');
+
+            return header + `<div class="tracker-wrap"><div class="tracker-scroll">
+                <table class="tracker-table"><thead>${headRow}</thead><tbody>${bodyRows}</tbody></table>
+            </div></div>`;
+        }
+
         function renderHabits() {
             const active = S.habits.filter(h => h.active);
             const inactive = S.habits.filter(h => !h.active);
-            return `<div class="page-enter space-y-4">
-                <div class="flex items-center justify-between">
-                    <div class="text-sm font-semibold">Habits</div>
-                    <button class="btn btn-accent btn-sm spring-btn" data-tour="add-habit-btn" onclick="addHabit()">${IC.plus} Add Habit</button>
+            const list = active.length || inactive.length
+                ? active.map(h => habitItem(h)).join('') +
+                  (inactive.length ? `<div class="text-[10px] font-semibold tracking-[0.15em] uppercase text-txt-3 pt-3 pb-1">Inactive</div>` + inactive.map(h => `<div class="opacity-50">${habitItem(h)}</div>`).join('') : '')
+                : emptyState('NO HABITS', 'Build consistency with daily habits.');
+            return `<div class="page-enter habits-page">
+                <div class="habits-top">
+                    <div class="flex items-center justify-between mb-3 flex-shrink-0">
+                        <div>
+                            <div class="text-sm font-semibold">Habits</div>
+                            <div class="text-xs text-txt-3">${active.length} active</div>
+                        </div>
+                        <button class="btn btn-accent btn-sm spring-btn" data-tour="add-habit-btn" onclick="addHabit()">${IC.plus} Add Habit</button>
+                    </div>
+                    <div class="bg-surface border border-border rounded-lg px-3 habit-list-scroll">${list}</div>
                 </div>
-                <div class="bg-surface border border-border rounded-lg p-3">${active.length ? active.map(h => habitItem(h)).join('') : emptyState('NO HABITS', 'Build consistency with daily habits.')}</div>
-                ${inactive.length ? `<div>${sectionTitle('INACTIVE')}<div class="bg-surface border border-border rounded-lg p-3 opacity-50">${inactive.map(h => habitItem(h)).join('')}</div></div>` : ''}
+                <div class="habits-bottom" id="habit-tracker-panel">${renderHabitTrackerPanel()}</div>
             </div>`;
         }
 
@@ -2238,7 +2356,7 @@
                 <div><label>Due Date</label><input id="modal-due" type="date" value="${t.due_date || ''}"></div>
                 <div class="grid grid-cols-2 gap-2">
                     <div><label>Priority</label><select id="modal-prio">${PRIORITIES.map(p => `<option value="${p}" ${p === t.priority ? 'selected' : ''}>${p}</option>`).join('')}</select></div>
-                    <div><label>XP</label><input id="modal-xp" type="number" value="${t.xp_reward}" min="0" max="500" oninput="this.value = Math.max(0, Math.min(500, this.value))"></div>
+                <div><label>XP</label><input id="modal-xp" type="number" value="${t.xp_reward}" min="0" max="500" oninput="this.value = Math.max(0, Math.min(500, this.value))"></div>
                 </div>
                 <div><label>Status</label><select id="modal-status">${STATUSES.map(s => `<option value="${s}" ${s === t.status ? 'selected' : ''}>${statusLabel(s)}</option>`).join('')}</select></div>
                 <div><label>Description</label><textarea id="modal-desc" placeholder="Optional description...">${escHtml(t.description || '')}</textarea></div>
@@ -2334,7 +2452,7 @@
         window.addHabit = function() {
             showModal('Add Habit', `<div class="space-y-3">
                 <div><label>Name</label><input id="modal-name" placeholder="Daily Revision"></div>
-                <div><label>XP</label><input id="modal-xp" type="range" value="15" min="0" max="500" oninput="this.value = Math.max(0, Math.min(500, this.value))"></div>
+                <div><label>XP</label><input id="modal-xp" type="number" value="15" min="0" max="500" oninput="this.value = Math.max(0, Math.min(500, this.value))"></div>
                 <div><label>Description</label><textarea id="modal-desc" placeholder="Optional description..."></textarea></div>
                 <button class="btn btn-accent w-full" onclick="saveHabit()">Save</button>
             </div>`);
@@ -2355,7 +2473,7 @@
             if (!h) return;
             showModal('Edit Habit', `<div class="space-y-3">
                 <div><label>Name</label><input id="modal-name" value="${escAttr(h.name)}"></div>
-                <div><label>XP</label><input id="modal-xp" type="range" value="${h.xp_reward}" min="0" max="500" oninput="this.value = Math.max(0, Math.min(500, this.value))"></div>
+                <div><label>XP</label><input id="modal-xp" type="number" value="${h.xp_reward}" min="0" max="500" oninput="this.value = Math.max(0, Math.min(500, this.value))"></div>
                 <div><label>Description</label><textarea id="modal-desc" placeholder="Optional description...">${escHtml(h.description || '')}</textarea></div>
                 <div class="flex items-center gap-2 pt-1">
                     <input type="checkbox" id="modal-active" class="modal-checkbox" ${h.active ? 'checked' : ''}>
