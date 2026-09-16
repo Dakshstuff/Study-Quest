@@ -1480,11 +1480,9 @@ window.leaveRoom = async function() {
   render();
 };
 
-    try {
-      S.localStream = await navigator.mediaDevices.getUserMedia({ video: false, audio: true });
-      S.videoEnabled = false;
-      toast('Camera unavailable — connected with mic only. Tap the camera icon to retry.', 'info');
-    } catch (e2) {
+window.endSession = async function() {
+  if (!isHost()) { toast('Only the host can end the session', 'err'); return; }
+  if (S.roomChannel) S.roomChannel.send({ type: 'broadcast', event: 'session-end', payload: {} });
   await db.endRoom(S.currentRoomId);
   await awardXpAndCleanup();
   closeModal();
