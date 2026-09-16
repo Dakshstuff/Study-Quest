@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Study Quest · Group Sessions</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230B0C07'/%3E%3Ctext x='16' y='22' font-size='15' font-weight='700' fill='%23FFFBF4' text-anchor='middle'%3ESQ%3C/text%3E%3C/svg%3E">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Playfair+Display:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -58,6 +57,19 @@ const THEMES = {
   'alduin': { name:'alduin', bg:'#0B0C07', surface:'#1C1D15', 'surface-2':'#262819', txt:'#FFFBF4', txt2:'#C9BFA8', txt3:'#756F5A', border:'#4A473A', 'border-2':'#6B6754', accent:'#D9A653' },
   'abyss': { name:'abyss', bg:'#05080F', surface:'#0B121F', 'surface-2':'#101B2E', txt:'#E8F0FF', txt2:'#9FB6D9', txt3:'#5A7599', border:'#1C2E4A', 'border-2':'#2C4870', accent:'#3FD1E0' },
   'terminal': { name:'terminal', bg:'#000000', surface:'#0A0F0A', 'surface-2':'#10190F', txt:'#33FF66', txt2:'#22CC55', txt3:'#1F7A3D', border:'#0D3D1E', 'border-2':'#2A9950', accent:'#00FFC2' },
+};
+const IC = {
+  mic: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0 3 3v7a3 3 0 0 1-6 0V5a3 3 0 0 0 3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>`,
+  micOff: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" x2="22" y1="2" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" x2="12" y1="19" y2="22"/></svg>`,
+  video: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 8-6 4 6 4V8Z"/><rect width="14" height="12" x="2" y="6" rx="2" ry="2"/></svg>`,
+  videoOff: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.66 6H14a2 2 0 0 1 2 2v2.34l1 1L22 8v8"/><path d="M16 16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2l10 10Z"/><line x1="2" x2="22" y1="2" y2="22"/></svg>`,
+  screen: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/><path d="m17 8 4-4"/><path d="M21 8V4h-4"/></svg>`,
+  spotlight: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></svg>`,
+  x: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`,
+  plus: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>`,
+  arrow: `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`,
+  link: `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`,
+  external: `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" x2="21" y1="14" y2="3"/></svg>`,
 };
 try {
   const t = localStorage.getItem('sq_theme');
@@ -128,14 +140,17 @@ label{display:block;font-size:12px;font-weight:500;color:var(--c-txt-2);margin-b
 .video-tile video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
 .video-tile .tile-name{position:absolute;bottom:6px;left:8px;font-size:11px;padding:3px 7px;background:rgba(0,0,0,.6);border-radius:4px;color:#fff;display:flex;align-items:center;gap:4px}
 .video-tile .tile-mic-icon{display:flex;align-items:center}
+.video-tile .tile-badge{position:absolute;top:6px;left:8px;z-index:2;display:flex;align-items:center;gap:5px;font-size:11px;font-weight:600;padding:4px 8px;border-radius:6px;pointer-events:none}
+.video-tile .tile-badge-muted{background:rgba(239,68,68,.92);color:#fff}
+.video-tile .tile-badge svg{width:13px;height:13px}
 .video-tile.spotlight{aspect-ratio:16/9;flex:1;min-height:300px}
 .spring-btn{transform-origin:center;will-change:transform;touch-action:manipulation}
 .pulse{animation:pulse 2s infinite}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
 .dot-ok{background:#10B981}.dot-warn{background:#F59E0B}.dot-muted{background:#6B6754}
-input[type=number]{-moz-appearance:textfield}
-input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+input[type=number]{-moz-appearance:textfield;appearance:textfield}
+input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;appearance:none}
 .range-input{padding:0!important;background:transparent!important;border:none!important;height:auto!important}
 </style>
 </head>
@@ -158,6 +173,7 @@ const S = {
   loading: true, authMode: 'login', authError: '',
   page: 'lobby', // lobby | room
   currentRoomId: null,
+  currentRoom: null,
   rooms: [],
   xpTransactions: [],
   // Room state
@@ -183,9 +199,11 @@ const S = {
   },
   // Chat
   messages: [],
-  // Session tracking for XP
+  // Session tracking for XP — only counts while the timer/stopwatch is running
   sessionJoinedAt: null,
   sessionDurationSeconds: 0,
+  focusedSeconds: 0,
+  _gridSig: null,
 };
 
 // ==========================================================
@@ -217,8 +235,13 @@ const db = {
     if (error) throw error; return data;
   },
   async getRooms() {
-    const { data, error } = await S.supabase.from('study_rooms').select('*').in('status', ['open','invite','started']).order('created_at', { ascending: false });
+    // Public rooms only. 'invite' (private) rooms are reachable by code only.
+    const { data, error } = await S.supabase.from('study_rooms').select('*').eq('status', 'open').order('created_at', { ascending: false });
     if (error) throw error; return data || [];
+  },
+  async getRoom(roomId) {
+    const { data, error } = await S.supabase.from('study_rooms').select('*').eq('id', roomId).single();
+    if (error) throw error; return data;
   },
   async createRoom(name, subject, status) {
     const { data, error } = await S.supabase.from('study_rooms').insert({ name, subject, status, host_id: S.user.id }).select().single();
@@ -229,7 +252,7 @@ const db = {
     if (error) throw error;
   },
   async joinRoomByCode(code) {
-    const { data, error } = await S.supabase.from('study_rooms').select('*').eq('invite_code', code).eq('status', 'open').single();
+    const { data, error } = await S.supabase.from('study_rooms').select('*').eq('invite_code', code).in('status', ['open','invite']).single();
     if (error) throw error; return data;
   },
   async getMessages(roomId) {
@@ -376,9 +399,23 @@ window.handleAuth = async function() {
 };
 
 window.handleSignOut = async function() {
+  // Clean up any active realtime channels
+  if (S.supabase) {
+    S.supabase.getChannels().forEach(ch => {
+      S.supabase.removeChannel(ch);
+    });
+  }
   await db.signOut();
   S.user = null; S.session = null; S.profile = null;
   S.xpTransactions = []; S.rooms = [];
+  S.page = 'lobby';
+  S.currentRoomId = null;
+  S.messages = [];
+  S.participants = {};
+  S.peerConnections = {};
+  S.remoteStreams = {};
+  S.localStream = null;
+  S.screenStream = null;
   render();
 };
 
@@ -441,8 +478,8 @@ function renderLobby() {
       <div class="text-3xl font-serif font-medium mb-2">Enter a study room, quest together.</div>
       <div class="text-xs text-txt-3 mb-6 max-w-md mx-auto">Real-time video sessions with shared timers and group accountability. Earn XP for time spent focused.</div>
       <div class="flex items-center justify-center gap-2">
-        <button class="btn btn-accent spring-btn" onclick="showCreateRoomModal()">+ Create a Room</button>
-        <button class="btn btn-ghost spring-btn" onclick="showJoinModal()">⌗ Join via Code</button>
+        <button class="btn btn-accent spring-btn" onclick="showCreateRoomModal()">${IC.plus} Create a Room</button>
+        <button class="btn btn-ghost spring-btn" onclick="showJoinModal()">${IC.link} Join via Code</button>
       </div>
     </div>
 
@@ -465,8 +502,8 @@ function renderLobby() {
 }
 
 function renderRoomCard(room) {
-  const statusColor = room.status === 'open' ? 'dot-ok' : room.status === 'invite' ? 'dot-warn' : 'dot-muted';
-  const statusLabel = room.status === 'open' ? 'Open' : room.status === 'invite' ? 'Invite' : 'Started';
+  const statusColor = room.status === 'open' ? 'dot-ok' : 'dot-muted';
+  const statusLabel = room.status === 'open' ? 'Public' : 'Started';
   return `<div class="bg-surface border border-border rounded-lg p-4 hover:border-border-2 transition-colors cursor-pointer slide-up" onclick="enterRoom('${room.id}')">
     <div class="flex items-start justify-between mb-2">
       <div class="min-w-0 flex-1">
@@ -490,8 +527,8 @@ window.showCreateRoomModal = function() {
     <div><label>Subject (optional)</label><input id="cr-subject" placeholder="Physics"></div>
     <div><label>Status</label>
       <select id="cr-status">
-        <option value="open">Open — anyone can join</option>
-        <option value="invite">Invite — code required</option>
+        <option value="open">Public — listed in Active Rooms</option>
+        <option value="invite">Private — hidden, code required</option>
       </select>
     </div>
     <button class="btn btn-accent w-full" onclick="createRoom()">Create</button>
@@ -529,10 +566,18 @@ window.joinByCode = async function() {
 };
 
 window.enterRoom = async function(roomId) {
+  try {
+    S.currentRoom = await db.getRoom(roomId);
+  } catch (e) {
+    toast('Could not open that room', 'err');
+    return;
+  }
   S.page = 'room';
   S.currentRoomId = roomId;
   S.sessionJoinedAt = new Date().toISOString();
   S.sessionDurationSeconds = 0;
+  S.focusedSeconds = 0;
+  S._gridSig = null;
   S.myPeerId = crypto.randomUUID();
   S.participants = {};
   S.messages = [];
@@ -559,7 +604,12 @@ async function setupRoomChannel() {
   channel.on('broadcast', { event: 'peer-join' }, async (msg) => {
     const { peerId, userId, displayName, level } = msg.payload;
     if (peerId === S.myPeerId) return;
-    S.participants[peerId] = { peerId, userId, displayName, level, isHost: false };
+    S.participants[peerId] = Object.assign(
+      { audioEnabled: true, videoEnabled: true },
+      S.participants[peerId] || {},
+      { peerId, userId, displayName, level, isHost: false }
+    );
+    broadcastMediaState();
     // If I'm already in the channel, send an offer to the newcomer
     if (S.localStream && !S.peerConnections[peerId]) {
       await createOffer(peerId);
@@ -619,12 +669,16 @@ async function setupRoomChannel() {
   // Presence
   channel.on('presence', { event: 'sync' }, () => {
     const state = channel.presenceState();
-    // Build participants from presence
+    // Presence is the source of truth for who is here AND their mic/camera state
     Object.values(state).forEach(presences => {
       presences.forEach(p => {
-        if (p.peerId !== S.myPeerId && !S.participants[p.peerId]) {
-          S.participants[p.peerId] = { peerId: p.peerId, userId: p.userId, displayName: p.displayName, level: p.level, isHost: p.isHost };
-        }
+        if (!p.peerId || p.peerId === S.myPeerId) return;
+        S.participants[p.peerId] = {
+          peerId: p.peerId, userId: p.userId, displayName: p.displayName,
+          level: p.level, isHost: p.isHost,
+          audioEnabled: p.audioEnabled !== false,
+          videoEnabled: p.videoEnabled === true,
+        };
       });
     });
     // Remove participants who left
@@ -642,14 +696,14 @@ async function setupRoomChannel() {
 
   await channel.subscribe(async (status) => {
     if (status === 'SUBSCRIBED') {
-      const room = S.rooms.find(r => r.id === S.currentRoomId);
-      const isHost = room && room.host_id === S.user.id;
       await channel.track({
         peerId: S.myPeerId,
         userId: S.user.id,
         displayName: S.profile?.display_name || 'User',
         level: level(),
-        isHost,
+        isHost: isHost(),
+        audioEnabled: S.audioEnabled,
+        videoEnabled: hasLiveVideo(),
       });
       // Announce arrival so others can offer
       channel.send({ type: 'broadcast', event: 'peer-join', payload: {
@@ -667,6 +721,8 @@ async function setupRoomChannel() {
   if (S.sessionInterval) clearInterval(S.sessionInterval);
   S.sessionInterval = setInterval(() => {
     S.sessionDurationSeconds++;
+    // XP is earned for focused time only — the clock has to be running
+    if (S.timer.running) S.focusedSeconds++;
   }, 1000);
 }
 
@@ -687,12 +743,27 @@ async function getLocalMedia() {
   renderVideoGrid();
 }
 
+function hasLiveVideo() {
+  if (S.screenStream && S.screenStream.getVideoTracks().length) return true;
+  return !!(S.videoEnabled && S.localStream && S.localStream.getVideoTracks().length);
+}
+
+// Always create one audio + one video transceiver, even if there is no track yet.
+// This lets us replaceTrack(null) to fully stop the camera and replaceTrack(track)
+// to bring it back without renegotiating.
+function attachLocalTracks(pc) {
+  const audioTrack = S.localStream?.getAudioTracks()[0] || null;
+  const videoTrack = S.screenStream?.getVideoTracks()[0] || S.localStream?.getVideoTracks()[0] || null;
+  pc._audioSender = pc.addTransceiver(audioTrack || 'audio', { direction: 'sendrecv' }).sender;
+  pc._videoSender = pc.addTransceiver(videoTrack || 'video', { direction: 'sendrecv' }).sender;
+}
+
 async function createOffer(peerId) {
   if (S.peerConnections[peerId]) return;
   const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
   S.peerConnections[peerId] = pc;
   setupPeerConnection(pc, peerId);
-  S.localStream?.getTracks().forEach(t => pc.addTrack(t, S.localStream));
+  attachLocalTracks(pc);
   const offer = await pc.createOffer();
   await pc.setLocalDescription(offer);
   S.roomChannel.send({ type: 'broadcast', event: 'sdp-offer', payload: { from: S.myPeerId, to: peerId, sdp: offer } });
@@ -704,7 +775,7 @@ async function handleOffer(fromPeerId, sdp) {
     pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
     S.peerConnections[fromPeerId] = pc;
     setupPeerConnection(pc, fromPeerId);
-    S.localStream?.getTracks().forEach(t => pc.addTrack(t, S.localStream));
+    attachLocalTracks(pc);
   }
   await pc.setRemoteDescription(sdp);
   const answer = await pc.createAnswer();
@@ -743,27 +814,27 @@ function setupPeerConnection(pc, peerId) {
 // TIMER LOGIC
 // ==========================================================
 function isHost() {
-  const room = S.rooms.find(r => r.id === S.currentRoomId);
-  return room && room.host_id === S.user.id;
+  return !!(S.currentRoom && S.currentRoom.host_id === S.user.id);
 }
 
 function tickTimer() {
-  if (!S.timer.running) { renderTimer(); return; }
+  if (!S.timer.running) return;
   if (S.timer.mode === 'countdown' && S.timer.endAt) {
     const remaining = Math.max(0, (new Date(S.timer.endAt).getTime() - Date.now()) / 1000);
     if (remaining <= 0) {
-      // Beep + auto-switch to overtime stopwatch counting up
       playDing([880, 1318.51]);
       toast('Timer finished — session continues. Overtime counting up.', 'info');
-      // Switch to stopwatch, keep going from 0
       S.timer.mode = 'stopwatch';
       S.timer.startedAt = new Date().toISOString();
       S.timer.endAt = null;
       S.timer.accumulatedSeconds = 0;
+      S.timer._cameFromCountdown = true;
       if (isHost()) broadcastTimer();
+      renderTimer();
+      return;
     }
   }
-  renderTimer();
+  updateTimerDisplay();
 }
 
 function checkTimerCompletion() {
@@ -797,24 +868,33 @@ function broadcastTimer() {
 
 window.setTimerMode = function(mode) {
   if (!isHost()) return;
+  if (S.timer.mode === mode) return;
   S.timer.mode = mode;
   S.timer.running = false;
-  S.timer.accumulatedSeconds = 0;
   S.timer.startedAt = null;
   S.timer.endAt = null;
-  S.timer.durationSeconds = 0;
   S.timer._overtimeBeeped = false;
+  S.timer._cameFromCountdown = false;
+  if (mode === 'countdown') {
+    // Keep any duration already chosen so switching tabs isn't destructive
+    S.timer.accumulatedSeconds = S.timer.durationSeconds || 0;
+  } else {
+    S.timer.accumulatedSeconds = 0;
+  }
   broadcastTimer();
   renderTimer();
 };
 
-window.setCountdownDuration = function(field, value) {
+window.setCountdownDuration = function() {
   if (!isHost()) return;
   const h = parseInt(document.getElementById('td-h')?.value) || 0;
   const m = parseInt(document.getElementById('td-m')?.value) || 0;
   const s = parseInt(document.getElementById('td-s')?.value) || 0;
-  S.timer.durationSeconds = h * 3600 + m * 60 + s;
-  if (!S.timer.running) S.timer.accumulatedSeconds = S.timer.durationSeconds;
+  const total = h * 3600 + m * 60 + s;
+  if (total <= 0) { toast('Enter a duration above zero', 'err'); return; }
+  S.timer.durationSeconds = total;
+  if (!S.timer.running) S.timer.accumulatedSeconds = total;
+  closeModal();
   broadcastTimer();
   renderTimer();
 };
@@ -822,8 +902,13 @@ window.setCountdownDuration = function(field, value) {
 window.startTimer = function() {
   if (!isHost()) return;
   if (S.timer.mode === 'countdown') {
-    if (S.timer.durationSeconds <= 0) { toast('Set a duration first', 'err'); return; }
-    S.timer.endAt = new Date(Date.now() + S.timer.durationSeconds * 1000).toISOString();
+    if (S.timer.durationSeconds <= 0) {
+      toast('Set a duration first', 'err');
+      showTimerDurationModal();
+      return;
+    }
+    const remaining = S.timer.accumulatedSeconds > 0 ? S.timer.accumulatedSeconds : S.timer.durationSeconds;
+    S.timer.endAt = new Date(Date.now() + remaining * 1000).toISOString();
     S.timer._overtimeBeeped = false;
   } else {
     S.timer.startedAt = new Date().toISOString();
@@ -869,11 +954,9 @@ window.resetTimer = function() {
 // ROOM RENDERING
 // ==========================================================
 function renderRoom() {
-  const room = S.rooms.find(r => r.id === S.currentRoomId);
+  const room = S.currentRoom;
   if (!room) return `<div class="p-8 text-center"><div class="text-sm text-txt-3">Room not found.</div><button class="btn btn-ghost btn-sm mt-3" onclick="leaveRoom()">Back to lobby</button></div>`;
   const host = isHost();
-  const timerSeconds = getCurrentTimerSeconds();
-  const isOvertime = S.timer.mode === 'stopwatch' && S.timer.running;
   return `<div class="page-enter h-screen flex flex-col">
     <!-- Top bar -->
     <div class="flex items-center justify-between px-5 py-3 border-b border-border bg-bg flex-shrink-0">
@@ -884,7 +967,7 @@ function renderRoom() {
           ${room.subject ? `<div class="text-[10px] text-txt-3 uppercase tracking-wider">${escHtml(room.subject)}</div>` : ''}
         </div>
         <span class="text-[10px] flex items-center gap-1.5 flex-shrink-0 ml-1">
-          <span class="dot ${room.status === 'open' ? 'dot-ok' : 'dot-warn'}"></span>${room.status === 'open' ? 'Open' : 'Invite'}
+          <span class="dot ${room.status === 'open' ? 'dot-ok' : 'dot-warn'}"></span>${room.status === 'open' ? 'Public' : 'Private'}
         </span>
       </div>
       <div class="flex items-center gap-2 flex-shrink-0">
@@ -898,44 +981,17 @@ function renderRoom() {
     <div class="flex-1 flex min-h-0">
       <div class="flex-1 flex flex-col min-w-0">
         <!-- Timer bar -->
-        <div class="bg-surface border-b border-border px-5 py-4 flex items-center justify-between flex-shrink-0">
-          <div class="flex items-center gap-4">
-            <div class="flex flex-col">
-              <div class="text-[10px] uppercase tracking-[0.2em] text-txt-3">${S.timer.mode === 'countdown' ? 'Countdown' : 'Stopwatch'}${isOvertime ? ' · OVERTIME' : ''}</div>
-              <div id="timer-display" class="text-3xl font-semibold tabular ${isOvertime ? 'text-warn' : 'text-accent'}">${fmtHMS(timerSeconds)}</div>
-            </div>
-            ${S.timer.running ? '<span class="dot dot-ok pulse"></span>' : '<span class="dot dot-muted"></span>'}
-          </div>
-          ${host ? `<div class="flex items-center gap-2">
-            <div class="flex bg-surface-2 border border-border rounded-md overflow-hidden">
-              <button class="px-3 py-1 text-[11px] font-medium ${S.timer.mode === 'stopwatch' ? 'bg-accent text-bg' : 'text-txt-3'}" onclick="setTimerMode('stopwatch')">Stopwatch</button>
-              <button class="px-3 py-1 text-[11px] font-medium ${S.timer.mode === 'countdown' ? 'bg-accent text-bg' : 'text-txt-3'}" onclick="setTimerMode('countdown')">Timer</button>
-            </div>
-            ${S.timer.mode === 'countdown' ? `<div class="flex items-center gap-1">
-              <input id="td-h" type="number" min="0" max="23" value="${Math.floor(S.timer.durationSeconds/3600)}" class="w-12 text-center" onchange="setCountdownDuration()" placeholder="HH">
-              <span class="text-txt-3 text-xs">:</span>
-              <input id="td-m" type="number" min="0" max="59" value="${Math.floor((S.timer.durationSeconds%3600)/60)}" class="w-12 text-center" onchange="setCountdownDuration()" placeholder="MM">
-              <span class="text-txt-3 text-xs">:</span>
-              <input id="td-s" type="number" min="0" max="59" value="${Math.floor(S.timer.durationSeconds%60)}" class="w-12 text-center" onchange="setCountdownDuration()" placeholder="SS">
-            </div>` : ''}
-            ${!S.timer.running
-              ? `<button class="btn btn-accent btn-sm" onclick="startTimer()">▶ Start</button>`
-              : `<button class="btn btn-ghost btn-sm" onclick="pauseTimer()">⏸ Pause</button>`}
-            <button class="btn btn-ghost btn-sm" onclick="resetTimer()">↺ Reset</button>
-          </div>` : `<div class="text-[10px] text-txt-3">Host controls the timer</div>`}
-        </div>
+        <div id="timer-bar" class="bg-surface border-b border-border px-5 py-4 flex items-center justify-between flex-shrink-0">${timerBarInner()}</div>
 
         <!-- Video grid -->
-        <div class="flex-1 bg-bg p-4 overflow-auto" id="video-grid-container">
-          ${renderVideoGrid()}
-        </div>
+        <div class="flex-1 bg-bg p-4 overflow-auto" id="video-grid-container"></div>
 
         <!-- Bottom controls -->
-        <div class="bg-surface border-t border-border px-5 py-3 flex items-center justify-center gap-2 flex-shrink-0">
-          <button class="btn ${S.audioEnabled ? 'btn-ghost' : 'btn-danger'} btn-sm" onclick="toggleAudio()">${S.audioEnabled ? '🎙 Unmute' : '🔇 Muted'}</button>
-          <button class="btn ${S.videoEnabled ? 'btn-ghost' : 'btn-danger'} btn-sm" onclick="toggleVideo()">${S.videoEnabled ? '📹 Stop Video' : '📹 Video Off'}</button>
-          <button class="btn ${S.screenStream ? 'btn-accent' : 'btn-ghost'} btn-sm" onclick="toggleScreenShare()">🖥 Share Screen</button>
-          <button class="btn btn-ghost btn-sm" onclick="toggleSpotlight()">🎦 Spotlight</button>
+        <div id="room-controls" class="bg-surface border-t border-border px-5 py-3 flex items-center justify-center gap-2 flex-shrink-0">
+          <button class="btn ${S.audioEnabled ? 'btn-ghost' : 'btn-danger'} btn-sm" onclick="toggleAudio()">${S.audioEnabled ? IC.mic : IC.micOff} ${S.audioEnabled ? 'Mute' : 'Unmute'}</button>
+          <button class="btn ${S.videoEnabled ? 'btn-ghost' : 'btn-danger'} btn-sm" onclick="toggleVideo()">${S.videoEnabled ? IC.video : IC.videoOff} ${S.videoEnabled ? 'Stop Video' : 'Start Video'}</button>
+          <button class="btn ${S.screenStream ? 'btn-accent' : 'btn-ghost'} btn-sm" onclick="toggleScreenShare()">${IC.screen} Share Screen</button>
+          <button class="btn btn-ghost btn-sm" onclick="toggleSpotlight()">${IC.spotlight} Spotlight</button>
         </div>
       </div>
 
@@ -945,7 +1001,7 @@ function renderRoom() {
           <div class="text-[10px] font-semibold tracking-[0.15em] uppercase text-txt-3">CHAT</div>
         </div>
         <div class="flex-1 overflow-y-auto px-4 py-3 space-y-2" id="chat-messages">
-          ${renderChatMessages()}
+          <div class="text-xs text-txt-3 text-center py-6">No messages yet. Say hi!</div>
         </div>
         <div class="p-3 border-t border-border">
           <div class="flex gap-2">
@@ -963,21 +1019,47 @@ function renderVideoGrid() {
   if (!container) return;
   const tiles = [];
   // Local tile
-  tiles.push({ peerId: S.myPeerId, stream: S.localStream, isLocal: true, displayName: S.profile?.display_name || 'You', audioEnabled: S.audioEnabled, videoEnabled: S.videoEnabled, level: level() });
-  // Remote tiles
-  Object.entries(S.remoteStreams).forEach(([peerId, stream]) => {
-    const p = S.participants[peerId];
-    if (p) tiles.push({ peerId, stream, isLocal: false, displayName: p.displayName, audioEnabled: true, videoEnabled: true, level: p.level });
+  const localHasCam = !!(S.localStream && S.localStream.getVideoTracks().length);
+  tiles.push({
+    peerId: S.myPeerId,
+    stream: S.screenStream || S.localStream,
+    isLocal: true,
+    displayName: S.profile?.display_name || 'You',
+    audioEnabled: S.audioEnabled && !!S.localStream?.getAudioTracks().length,
+    videoOn: !!S.screenStream || (S.videoEnabled && localHasCam),
+    cameraMissing: !S.localStream,
+    level: level(),
   });
-  // Empty tiles for participants without video yet
+  // Remote tiles — one per participant, video shown only if they say it's on
   Object.values(S.participants).forEach(p => {
-    if (!S.remoteStreams[p.peerId]) {
-      tiles.push({ peerId: p.peerId, stream: null, isLocal: false, displayName: p.displayName, audioEnabled: false, videoEnabled: false, level: p.level });
-    }
+    const stream = S.remoteStreams[p.peerId] || null;
+    tiles.push({
+      peerId: p.peerId,
+      stream,
+      isLocal: false,
+      displayName: p.displayName,
+      audioEnabled: p.audioEnabled !== false,
+      videoOn: p.videoEnabled === true && !!stream && stream.getVideoTracks().length > 0,
+      cameraMissing: false,
+      level: p.level,
+    });
   });
 
   const isSpotlight = !!S.spotlightPeerId;
   const spotlightTile = tiles.find(t => t.peerId === S.spotlightPeerId);
+
+  // Rebuild only when the LAYOUT changes (who's here, whose video is on, spotlight).
+  // Mute state is overlay-only and must never tear down the <video> elements.
+  const sig = JSON.stringify([
+    S.spotlightPeerId,
+    tiles.map(t => `${t.peerId}:${t.videoOn ? 1 : 0}:${t.cameraMissing ? 1 : 0}`)
+  ]);
+  if (sig === S._gridSig && container.childElementCount) {
+    updateTileOverlays(tiles);
+    attachStreams(tiles);
+    return;
+  }
+  S._gridSig = sig;
 
   container.innerHTML = isSpotlight && spotlightTile
     ? `<div class="h-full flex flex-col gap-3">
@@ -989,25 +1071,39 @@ function renderVideoGrid() {
     : `<div class="grid gap-3 h-full" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">${tiles.map(t => renderTile(t, false)).join('')}</div>`;
 
   // Attach streams
+  attachStreams(tiles);
+}
+
+function attachStreams(tiles) {
   tiles.forEach(t => {
     const videoEl = document.getElementById(`video-${t.peerId}`);
-    if (videoEl && t.stream) {
+    if (videoEl && t.stream && t.videoOn) {
       if (videoEl.srcObject !== t.stream) videoEl.srcObject = t.stream;
     }
   });
 }
 
+// Toggles the mute badge in place — no DOM teardown, so the video keeps playing.
+function updateTileOverlays(tiles) {
+  tiles.forEach(t => {
+    const badge = document.querySelector(`#tile-${CSS.escape(t.peerId)} [data-mute-badge]`);
+    if (badge) badge.style.display = t.audioEnabled ? 'none' : 'flex';
+  });
+}
+
 function renderTile(t, spotlight = false, mini = false) {
   const name = t.isLocal ? `${escHtml(t.displayName)} (you)` : escHtml(t.displayName);
-  return `<div class="video-tile ${spotlight ? 'spotlight' : ''} ${mini ? 'min-w-[180px]' : ''}" onclick="setSpotlight('${t.peerId}')">
-    ${t.stream && (t.isLocal ? t.videoEnabled : true)
+  const av = mini ? 40 : 64;
+  const placeholderLabel = t.cameraMissing ? 'Camera unavailable' : 'Camera off';
+  return `<div id="tile-${t.peerId}" class="video-tile ${spotlight ? 'spotlight' : ''} ${mini ? 'min-w-[180px]' : ''}" onclick="setSpotlight('${t.peerId}')">
+    ${t.videoOn && t.stream
       ? `<video id="video-${t.peerId}" autoplay playsinline ${t.isLocal ? 'muted' : ''}></video>`
       : `<div class="flex flex-col items-center justify-center text-txt-3">
-          <div class="w-${mini ? '10' : '16'} h-${mini ? '10' : '16'} rounded-full bg-surface-3 flex items-center justify-center text-accent text-sm font-semibold mb-2">${escHtml((t.displayName||'?')[0].toUpperCase())}</div>
-          ${mini ? '' : `<div class="text-[10px]">${t.isLocal ? 'Camera unavailable' : 'Camera off'}</div>`}
+          <div class="rounded-full bg-surface-3 flex items-center justify-center text-accent font-semibold mb-2" style="width:${av}px;height:${av}px;font-size:${mini ? 13 : 18}px">${escHtml((t.displayName||'?')[0].toUpperCase())}</div>
+          ${mini ? '' : `<div class="text-[10px]">${placeholderLabel}</div>`}
         </div>`}
+    <div class="tile-badge tile-badge-muted" data-mute-badge style="display:${t.audioEnabled ? 'none' : 'flex'}">${IC.micOff}${mini ? '' : `<span>${t.isLocal ? 'You are muted' : 'Muted'}</span>`}</div>
     <div class="tile-name">
-      <span class="tile-mic-icon">${t.audioEnabled ? '🎙' : '🔇'}</span>
       <span class="truncate">${name}</span>
       <span class="text-[9px] text-accent">L${t.level}</span>
     </div>
@@ -1074,52 +1170,107 @@ window.sendChatMessage = async function() {
 // ==========================================================
 // CONTROLS
 // ==========================================================
+function broadcastMediaState() {
+  if (!S.roomChannel) return;
+  S.roomChannel.track({
+    peerId: S.myPeerId,
+    userId: S.user.id,
+    displayName: S.profile?.display_name || 'User',
+    level: level(),
+    isHost: isHost(),
+    audioEnabled: S.audioEnabled,
+    videoEnabled: hasLiveVideo(),
+  }).catch(() => {});
+}
+
 window.toggleAudio = function() {
-  if (!S.localStream) return;
+  if (!S.localStream || !S.localStream.getAudioTracks().length) { toast('No microphone available', 'err'); return; }
   S.audioEnabled = !S.audioEnabled;
   S.localStream.getAudioTracks().forEach(t => t.enabled = S.audioEnabled);
-  render();
+  broadcastMediaState();
+  updateRoomControls();
+  renderVideoGrid(); // signature unchanged → overlay-only update, video untouched
 };
 
-window.toggleVideo = function() {
-  if (!S.localStream) return;
-  S.videoEnabled = !S.videoEnabled;
-  S.localStream.getVideoTracks().forEach(t => t.enabled = S.videoEnabled);
-  render();
+window.toggleVideo = async function() {
+  if (S.videoEnabled) {
+    // Fully stop the camera so the hardware indicator goes off
+    S.videoEnabled = false;
+    if (S.localStream) {
+      S.localStream.getVideoTracks().forEach(t => { t.stop(); S.localStream.removeTrack(t); });
+    }
+    if (!S.screenStream) {
+      Object.values(S.peerConnections).forEach(pc => {
+        if (pc._videoSender) pc._videoSender.replaceTrack(null).catch(() => {});
+      });
+    }
+  } else {
+    try {
+      const cam = await navigator.mediaDevices.getUserMedia({ video: true });
+      const track = cam.getVideoTracks()[0];
+      if (!S.localStream) S.localStream = new MediaStream();
+      S.localStream.addTrack(track);
+      S.videoEnabled = true;
+      if (!S.screenStream) {
+        Object.values(S.peerConnections).forEach(pc => {
+          if (pc._videoSender) pc._videoSender.replaceTrack(track).catch(() => {});
+        });
+      }
+    } catch (e) {
+      toast('Could not start the camera', 'err');
+      return;
+    }
+  }
+  broadcastMediaState();
+  updateRoomControls();
+  renderVideoGrid();
 };
+
+function updateRoomControls() {
+  const bar = document.getElementById('room-controls');
+  if (!bar) return;
+  bar.innerHTML = `<button class="btn ${S.audioEnabled ? 'btn-ghost' : 'btn-danger'} btn-sm" onclick="toggleAudio()">${S.audioEnabled ? IC.mic : IC.micOff} ${S.audioEnabled ? 'Mute' : 'Unmute'}</button>
+    <button class="btn ${S.videoEnabled ? 'btn-ghost' : 'btn-danger'} btn-sm" onclick="toggleVideo()">${S.videoEnabled ? IC.video : IC.videoOff} ${S.videoEnabled ? 'Stop Video' : 'Start Video'}</button>
+    <button class="btn ${S.screenStream ? 'btn-accent' : 'btn-ghost'} btn-sm" onclick="toggleScreenShare()">${IC.screen} Share Screen</button>
+    <button class="btn btn-ghost btn-sm" onclick="toggleSpotlight()">${IC.spotlight} Spotlight</button>`;
+}
 
 window.toggleScreenShare = async function() {
   if (S.screenStream) {
     // Stop screen share, switch back to camera
     S.screenStream.getTracks().forEach(t => t.stop());
     S.screenStream = null;
-    // Replace tracks in peer connections
-    const senders = Object.values(S.peerConnections).flatMap(pc => pc.getSenders());
-    const videoTrack = S.localStream.getVideoTracks()[0];
-    senders.forEach(s => { if (s.track && s.track.kind === 'video') s.replaceTrack(videoTrack).catch(()=>{}); });
+    const camTrack = (S.videoEnabled && S.localStream?.getVideoTracks()[0]) || null;
+    Object.values(S.peerConnections).forEach(pc => {
+      if (pc._videoSender) pc._videoSender.replaceTrack(camTrack).catch(()=>{});
+    });
+    broadcastMediaState();
     render();
     return;
   }
   try {
     S.screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
     const screenTrack = S.screenStream.getVideoTracks()[0];
-    screenTrack.onended = () => { S.screenStream = null; window.toggleScreenShare(); };
-    // Replace in peer connections
-    const senders = Object.values(S.peerConnections).flatMap(pc => pc.getSenders());
-    senders.forEach(s => { if (s.track && s.track.kind === 'video') s.replaceTrack(screenTrack).catch(()=>{}); });
+    screenTrack.onended = () => { if (S.screenStream) window.toggleScreenShare(); };
+    Object.values(S.peerConnections).forEach(pc => {
+      if (pc._videoSender) pc._videoSender.replaceTrack(screenTrack).catch(()=>{});
+    });
+    broadcastMediaState();
     render();
   } catch (e) { toast('Screen share cancelled or denied', 'err'); }
 };
 
 window.copyInviteCode = function() {
-  const room = S.rooms.find(r => r.id === S.currentRoomId);
+  const room = S.currentRoom;
   if (!room) return;
   navigator.clipboard.writeText(room.invite_code).then(() => toast('Code copied', 'ok'));
 };
 
 window.confirmLeaveRoom = function() {
+  const mins = Math.floor(S.focusedSeconds / 60);
   showModal('Leave Room?', `<div class="space-y-4">
-    <div class="text-sm text-txt-2">You'll earn XP based on time spent in the session so far.</div>
+    <div class="text-sm text-txt-2">XP is earned for focused time — time with the timer or stopwatch running.</div>
+    <div class="text-xs ${mins > 0 ? 'text-txt-3' : 'text-warn'}">${mins > 0 ? `${mins}m focused so far · +${Math.round((S.focusedSeconds/3600)*XP_PER_HOUR)} XP` : 'Nothing focused yet — start the clock to earn XP.'}</div>
     <div class="flex gap-2">
       <button class="btn btn-ghost flex-1" onclick="closeModal()">Stay</button>
       <button class="btn btn-accent flex-1" onclick="leaveRoom()">Leave</button>
@@ -1170,9 +1321,12 @@ async function awardXpAndCleanup() {
     S.roomChannel.unsubscribe();
     S.roomChannel = null;
   }
-  // Award XP
-  const seconds = S.sessionDurationSeconds;
+  // Award XP — focused time only (clock running)
+  const seconds = S.focusedSeconds;
   const xp = Math.round((seconds / 3600) * XP_PER_HOUR);
+  if (xp <= 0) {
+    toast('No XP — the timer was never running this session', 'info');
+  }
   if (xp > 0) {
     try {
       const xpRow = await db.awardXp(xp, `Group session: ${S.rooms.find(r => r.id === S.currentRoomId)?.name || 'study'}`, S.currentRoomId);
@@ -1187,6 +1341,7 @@ async function awardXpAndCleanup() {
     } catch (e) { toast('Session ended, but XP save failed', 'err'); }
   }
   S.currentRoomId = null;
+  S.currentRoom = null;
   S.participants = {};
   S.remoteStreams = {};
   S.spotlightPeerId = null;
@@ -1208,41 +1363,96 @@ function render() {
   } else if (S.page === 'room') {
     app.innerHTML = `<div id="app-content">${renderRoom()}</div>`;
     renderVideoGrid();
+    renderChatMessages();
   }
 }
 
 // ==========================================================
 // TIMER INTERVAL HOOK (re-render timer each tick)
 // ==========================================================
+// Full re-render of the timer bar. Call only when timer STATE changes,
+// never on every tick — ticking just updates the number.
 function renderTimer() {
-  const el = document.querySelector('[data-timer-display]');
-  // Just re-render the room (cheap enough at this scale)
-  if (S.page === 'room') {
-    // Only update timer text + status dot directly to avoid full re-render
-    const display = document.querySelector('[data-timer-display="true"]') || null;
-    if (display) {
-      display.textContent = fmtHMS(getCurrentTimerSeconds());
-    } else {
-      // Render the top timer bar specifically
-      const timerBar = document.querySelector('[data-timer-bar]');
-      if (timerBar) {
-        const room = S.rooms.find(r => r.id === S.currentRoomId);
-        const host = isHost();
-        const timerSeconds = getCurrentTimerSeconds();
-        const isOvertime = S.timer.mode === 'stopwatch' && S.timer.running;
-        timerBar.innerHTML = timerBarInner();
-      }
-    }
-  }
+  if (S.page !== 'room') return;
+  const bar = document.getElementById('timer-bar');
+  if (bar) bar.innerHTML = timerBarInner();
+}
+
+// Cheap per-second update: only the digits change.
+function updateTimerDisplay() {
+  const el = document.getElementById('timer-display');
+  if (el) el.textContent = fmtHMS(getCurrentTimerSeconds());
 }
 
 function timerBarInner() {
-  const timerSeconds = getCurrentTimerSeconds();
-  const isOvertime = S.timer.mode === 'stopwatch' && S.timer.running;
   const host = isHost();
-  return `<div class="flex items-center gap-4" data-timer-display="true">
-    ...`;
+  const isCountdown = S.timer.mode === 'countdown';
+  const isOvertime = !isCountdown && S.timer.running && S.timer._cameFromCountdown;
+  const label = (isCountdown ? 'Countdown' : 'Stopwatch') + (isOvertime ? ' · OVERTIME' : '');
+  return `<div class="flex items-center gap-4">
+      <div class="flex flex-col">
+        <div class="text-[10px] uppercase tracking-[0.2em] text-txt-3">${label}</div>
+        <div id="timer-display" class="text-3xl font-semibold tabular ${isOvertime ? 'text-warn' : 'text-accent'}">${fmtHMS(getCurrentTimerSeconds())}</div>
+      </div>
+      ${S.timer.running ? '<span class="dot dot-ok pulse"></span>' : '<span class="dot dot-muted"></span>'}
+      ${S.timer.running ? '<span class="text-[10px] text-ok uppercase tracking-wider">Earning XP</span>' : '<span class="text-[10px] text-txt-3 uppercase tracking-wider">Paused · no XP</span>'}
+    </div>
+    ${host ? `<div class="flex items-center gap-2">
+      <div class="flex bg-surface-2 border border-border rounded-md overflow-hidden">
+        <button class="px-3 py-1 text-[11px] font-medium ${!isCountdown ? 'bg-accent text-bg' : 'text-txt-3'}" onclick="setTimerMode('stopwatch')">Stopwatch</button>
+        <button class="px-3 py-1 text-[11px] font-medium ${isCountdown ? 'bg-accent text-bg' : 'text-txt-3'}" onclick="setTimerMode('countdown')">Timer</button>
+      </div>
+      ${isCountdown ? `<button class="btn btn-ghost btn-sm" onclick="showTimerDurationModal()">Set duration${S.timer.durationSeconds > 0 ? ` · ${fmtHMS(S.timer.durationSeconds)}` : ''}</button>` : ''}
+      ${!S.timer.running
+        ? `<button class="btn btn-accent btn-sm" onclick="startTimer()">▶ Start</button>`
+        : `<button class="btn btn-ghost btn-sm" onclick="pauseTimer()">⏸ Pause</button>`}
+      <button class="btn btn-ghost btn-sm" onclick="resetTimer()">↺ Reset</button>
+    </div>` : `<div class="text-[10px] text-txt-3">Host controls the timer</div>`}`;
 }
+
+window.showTimerDurationModal = function() {
+  if (!isHost()) return;
+  const d = S.timer.durationSeconds || 0;
+  showModal('Set Timer Duration', `<div class="space-y-5">
+    <div>
+      <label>Presets</label>
+      <div class="grid grid-cols-4 gap-2">
+        ${[5, 10, 15, 20, 25, 30, 45, 60].map(m =>
+          `<button class="btn btn-ghost btn-sm justify-center" onclick="applyDurationPreset(${m})">${m}m</button>`
+        ).join('')}
+      </div>
+    </div>
+    <div>
+      <label>Custom</label>
+      <div class="grid grid-cols-3 gap-3">
+        <div>
+          <input id="td-h" type="number" min="0" max="23" value="${Math.floor(d/3600)}" class="text-center">
+          <div class="text-[10px] text-txt-3 text-center mt-1 uppercase tracking-wider">Hours</div>
+        </div>
+        <div>
+          <input id="td-m" type="number" min="0" max="59" value="${Math.floor((d%3600)/60)}" class="text-center">
+          <div class="text-[10px] text-txt-3 text-center mt-1 uppercase tracking-wider">Minutes</div>
+        </div>
+        <div>
+          <input id="td-s" type="number" min="0" max="59" value="${Math.floor(d%60)}" class="text-center">
+          <div class="text-[10px] text-txt-3 text-center mt-1 uppercase tracking-wider">Seconds</div>
+        </div>
+      </div>
+    </div>
+    <div class="flex gap-2">
+      <button class="btn btn-ghost flex-1" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-accent flex-1" onclick="setCountdownDuration()">Set Duration</button>
+    </div>
+  </div>`, true);
+};
+
+window.applyDurationPreset = function(minutes) {
+  const h = document.getElementById('td-h'), m = document.getElementById('td-m'), s = document.getElementById('td-s');
+  if (!h) return;
+  h.value = Math.floor(minutes / 60);
+  m.value = minutes % 60;
+  s.value = 0;
+};
 
 // ==========================================================
 // INIT
@@ -1261,18 +1471,7 @@ async function init() {
   } catch (e) { console.error('Init error:', e); }
   render();
   // Re-render every second while in a room (for timer)
-  setInterval(() => {
-    if (S.page === 'room' && S.timer.running) {
-      const display = document.querySelector('[data-timer-display="true"]');
-      if (display) {
-        display.textContent = fmtHMS(getCurrentTimerSeconds());
-      } else {
-        // Find the timer number element by data attribute
-        const tEl = document.getElementById('timer-display');
-        if (tEl) tEl.textContent = fmtHMS(getCurrentTimerSeconds());
-      }
-    }
-  }, 1000);
+  // tickTimer (started per-room) already drives the display; nothing needed here.
 }
 init();
 </script>
