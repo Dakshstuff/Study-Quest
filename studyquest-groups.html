@@ -325,7 +325,7 @@ const db = {
     if (error) throw error; return data;
   },
   async endRoom(roomId) {
-    const { error } = await S.supabase.from('study_rooms').update({ status: 'ended', ended_at: new Date().toISOString() }).eq('id', roomId);
+    const { error } = await S.supabase.from('study_rooms').delete().eq('id', roomId);
     if (error) throw error;
   },
   async deleteRoom(roomId) {
@@ -1642,9 +1642,12 @@ window.leaveRoom = async function() {
 window.endSession = async function() {
   if (!isHost()) { toast('Only the host can end the session', 'err'); return; }
   if (S.roomChannel) S.roomChannel.send({ type: 'broadcast', event: 'session-end', payload: {} });
-  await db.endRoom(S.currentRoomId);
-  S.myRooms = S.myRooms.filter(r => r.id !== S.currentRoomId);
-  await awardXpAndCleanup();
+  const roomId = S.currentRoomId;
+  await awardXpAndCleanup(true);
+  try {
+    await db.endRoom(roomId);
+  } catch (e) { console.warn('Failed to delete room row', e); }
+  S.myRooms = S.myRooms.filter(r => r.id !== roomId);
   closeModal();
   S.page = 'lobby';
   render();
