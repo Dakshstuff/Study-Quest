@@ -173,6 +173,14 @@ body.in-room{overflow:hidden}
 .toast-ok{background:#10B981;color:#000}
 .toast-err{background:#EF4444;color:#fff}
 .toast-info{background:#D9A653;color:#11120D}
+.audio-banner{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:30;
+  background:var(--c-accent);color:var(--c-bg);font-size:12px;font-weight:600;
+  padding:9px 16px;border-radius:20px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);
+  display:none;white-space:nowrap}
+.audio-banner{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:30;
+  background:var(--c-accent);color:var(--c-bg);font-size:12px;font-weight:600;
+  padding:9px 16px;border-radius:20px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);
+  display:none;white-space:nowrap}
 @keyframes toastIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
 @keyframes toastOut{from{opacity:1}to{opacity:0}}
 input,select,textarea{background:var(--c-surface);border:1px solid var(--c-border);border-radius:6px;padding:12px 16px!important;color:var(--c-txt);font-size:13px;font-family:inherit;outline:none;transition:border-color .15s;width:100%;box-sizing:border-box}
@@ -266,6 +274,7 @@ const S = {
   _gridSig: null,
   presenceMissing: {}, // peerId -> timestamp first noticed absent (grace period before removal)
   connWatchdog: null,
+  peerJoinOrder: [], // peerIds in the order they joined — last entry becomes host if the host leaves
 };
 
 // ==========================================================
@@ -311,6 +320,10 @@ const db = {
   },
   async endRoom(roomId) {
     const { error } = await S.supabase.from('study_rooms').update({ status: 'ended', ended_at: new Date().toISOString() }).eq('id', roomId);
+    if (error) throw error;
+  },
+  async setHost(roomId, userId) {
+    const { error } = await S.supabase.from('study_rooms').update({ host_id: userId }).eq('id', roomId);
     if (error) throw error;
   },
   async joinRoomByCode(code) {
@@ -647,6 +660,7 @@ window.enterRoom = async function(roomId) {
   S.remoteStreams = {};
   S.spotlightPeerId = null;
   S.presenceMissing = {};
+  S.peerJoinOrder = [];
   S.timer = { mode: 'stopwatch', durationSeconds: 0, endAt: null, running: false, startedAt: null, accumulatedSeconds: 0, lastHostId: null };
   // Media MUST be ready before we join the channel, otherwise incoming offers
   // get answered with empty transceivers and we never send audio or video.
@@ -675,6 +689,7 @@ async function setupRoomChannel() {
       S.participants[peerId] || {},
       { peerId, userId, displayName, level, isHost: false }
     );
+    if (!S.peerJoinOrder.includes(peerId)) S.peerJoinOrder.push(peerId);
     broadcastMediaState();
     ensureConnections();
     renderParticipants();
@@ -686,6 +701,7 @@ async function setupRoomChannel() {
     if (S.remoteStreams[peerId]) delete S.remoteStreams[peerId];
     if (S.participants[peerId]) delete S.participants[peerId];
     if (S.spotlightPeerId === peerId) S.spotlightPeerId = null;
+    S.peerJoinOrder = S.peerJoinOrder.filter(id => id !== peerId);
     removeRemoteAudio(peerId);
     renderParticipants();
     renderVideoGrid();
@@ -746,12 +762,20 @@ async function setupRoomChannel() {
           videoEnabled: p.videoEnabled === true,
           sharing: p.sharing === true,
         };
+        if (!S.peerJoinOrder.includes(p.peerId)) S.peerJoinOrder.push(p.peerId);
         delete S.presenceMissing[p.peerId];
       });
     });
     ensureConnections();
     renderParticipants();
     renderVideoGrid();
+  });
+
+  channel.on('broadcast', { event: 'host-transfer' }, (msg) => {
+    const { newHostUserId, newHostDisplayName } = msg.payload;
+    if (S.currentRoom) S.currentRoom.host_id = newHostUserId;
+    toast(`${newHostDisplayName || 'Someone'} is now the host`, 'info');
+    render();
   });
 
   await channel.subscribe(async (status) => {
@@ -819,12 +843,28 @@ async function getLocalMedia() {
   renderVideoGrid();
 }
 
-// Browsers block autoplaying audio until the page has been interacted with.
+// Mobile browsers block autoplaying audio until the page has been interacted
+// with. Whichever side never taps anything after joining stays silently muted
+// to everyone else — this banner + listener makes the unlock explicit instead
+// of depending on incidental clicks (like the host's timer buttons).
+function showAudioBanner() {
+  const el = document.getElementById('audio-banner');
+  if (el) el.style.display = 'block';
+}
+function hideAudioBanner() {
+  const el = document.getElementById('audio-banner');
+  if (el) el.style.display = 'none';
+}
+window.unlockAudioNow = function() { unlockAudio(); hideAudioBanner(); };
+
 function unlockAudio() {
-  document.querySelectorAll('#audio-sink audio').forEach(a => a.play().catch(() => {}));
+  document.querySelectorAll('#audio-sink audio').forEach(a => {
+    a.play().then(hideAudioBanner).catch(() => {});
+  });
 }
 document.addEventListener('click', unlockAudio);
 document.addEventListener('touchstart', unlockAudio);
+document.addEventListener('touchend', unlockAudio);
 
 function attachRemoteAudio(peerId, stream) {
   const sink = document.getElementById('audio-sink');
@@ -838,7 +878,7 @@ function attachRemoteAudio(peerId, stream) {
     sink.appendChild(el);
   }
   if (el.srcObject !== stream) el.srcObject = stream;
-  el.play().catch(() => {});
+  el.play().then(hideAudioBanner).catch(() => showAudioBanner());
 }
 
 function removeRemoteAudio(peerId) {
@@ -885,6 +925,7 @@ function pruneStaleParticipants() {
       if (S.peerConnections[peerId]) { S.peerConnections[peerId].close(); delete S.peerConnections[peerId]; }
       delete S.remoteStreams[peerId];
       if (S.spotlightPeerId === peerId) S.spotlightPeerId = null;
+      S.peerJoinOrder = S.peerJoinOrder.filter(id => id !== peerId);
       removeRemoteAudio(peerId);
       renderVideoGrid();
     }
@@ -1148,6 +1189,7 @@ function renderRoom() {
 
     <div class="room-body">
       <main class="room-main">
+        <div id="audio-banner" class="audio-banner" onclick="unlockAudioNow()">🔊 Tap to enable audio</div>
         <div id="timer-bar" class="timer-bar">${timerBarInner()}</div>
         <div class="stage" id="video-grid-container"></div>
         <div id="room-controls" class="room-controls">${controlsInner()}</div>
@@ -1160,12 +1202,10 @@ function renderRoom() {
         </div>
         <div class="chat-body" id="chat-messages"></div>
         <div class="chat-foot">
-          ${host
-            ? `<div class="flex gap-2">
-                 <input id="chat-input" placeholder="Message the room..." onkeydown="if(event.key==='Enter')sendChatMessage()" class="flex-1">
-                 <button class="ctl ctl-on ctl-icon" onclick="sendChatMessage()">→</button>
-               </div>`
-            : `<div class="text-[11px] text-txt-3 text-center py-2">Only the host can send messages</div>`}
+          <div class="flex gap-2">
+            <input id="chat-input" placeholder="Message the room..." onkeydown="if(event.key==='Enter')sendChatMessage()" class="flex-1">
+            <button class="ctl ctl-on ctl-icon" onclick="sendChatMessage()">→</button>
+          </div>
         </div>
       </aside>
     </div>
@@ -1341,7 +1381,6 @@ async function loadMessages() {
 }
 
 window.sendChatMessage = async function() {
-  if (!isHost()) { toast('Only the host can send messages', 'err'); return; }
   const input = document.getElementById('chat-input');
   if (!input) return;
   const content = input.value.trim();
@@ -1490,7 +1529,24 @@ window.endSession = async function() {
   render();
 };
 
-async function awardXpAndCleanup() {
+async function maybeTransferHost() {
+  if (!isHost() || !S.roomChannel) return;
+  // Walk join order newest-first — the last person to join becomes host.
+  for (let i = S.peerJoinOrder.length - 1; i >= 0; i--) {
+    const pid = S.peerJoinOrder[i];
+    const p = S.participants[pid];
+    if (p) {
+      try {
+        await db.setHost(S.currentRoomId, p.userId);
+        S.roomChannel.send({ type: 'broadcast', event: 'host-transfer', payload: { newHostUserId: p.userId, newHostDisplayName: p.displayName, newHostPeerId: pid } });
+      } catch (e) { console.warn('Host transfer failed', e); }
+      return;
+    }
+  }
+}
+
+async function awardXpAndCleanup(isEnding) {
+  if (!isEnding) await maybeTransferHost();
   // Stop intervals
   if (S.timerInterval) { clearInterval(S.timerInterval); S.timerInterval = null; }
   if (S.sessionInterval) { clearInterval(S.sessionInterval); S.sessionInterval = null; }
