@@ -809,13 +809,41 @@ async function setupRoomChannel() {
     // XP is earned for focused time only — the clock has to be running
     if (S.timer.running) S.focusedSeconds++;
   }, 1000);
-  // Connection watchdog: heals any connection that should exist but doesn't
-  // (e.g. after a transient failure) — cheap and idempotent.
+  // Connection watchdog: heals any connection that should exist but doesn't,
+  // and separately checks whether audio is ACTUALLY flowing on connections that
+  // still report 'connected' — mobile networks can go silent without the
+  // connectionState ever changing.
   if (S.connWatchdog) clearInterval(S.connWatchdog);
   S.connWatchdog = setInterval(() => {
     pruneStaleParticipants();
     ensureConnections();
+    checkAudioHealth();
   }, 4000);
+}
+
+async function checkAudioHealth() {
+  for (const [peerId, pc] of Object.entries(S.peerConnections)) {
+    if (pc.connectionState !== 'connected') continue;
+    try {
+      const stats = await pc.getStats();
+      let bytes = null;
+      stats.forEach(r => { if (r.type === 'inbound-rtp' && r.kind === 'audio') bytes = r.bytesReceived; });
+      if (bytes === null) continue; // no audio stats yet — too early to judge
+      if (pc._lastAudioBytes !== undefined && bytes <= pc._lastAudioBytes) {
+        pc._audioStallTicks = (pc._audioStallTicks || 0) + 1;
+      } else {
+        pc._audioStallTicks = 0;
+      }
+      pc._lastAudioBytes = bytes;
+      if (pc._audioStallTicks >= 3) { // ~12s with zero new audio bytes despite "connected"
+        pc.close();
+        delete S.peerConnections[peerId];
+        delete S.remoteStreams[peerId];
+        removeRemoteAudio(peerId);
+        renderVideoGrid();
+      }
+    } catch (e) { /* getStats can fail transiently — ignore and retry next tick */ }
+  }
 }
 
 async function getLocalMedia() {
@@ -900,6 +928,26 @@ function attachLocalTracks(pc) {
   pc._videoSender = pc.addTransceiver(videoTrack || 'video', { direction: 'sendrecv', streams }).sender;
 }
 
+// Used on the ANSWER side, after setRemoteDescription has already created
+// transceivers for the offer's m-lines. We attach our tracks to those exact
+// transceivers instead of creating new ones — avoids any risk of mispairing.
+function syncLocalTracksToTransceivers(pc) {
+  const audioTrack = S.localStream?.getAudioTracks()[0] || null;
+  const videoTrack = S.screenStream?.getVideoTracks()[0] || S.localStream?.getVideoTracks()[0] || null;
+  pc.getTransceivers().forEach(t => {
+    const kind = t.receiver?.track?.kind || t.sender?.track?.kind;
+    if (kind === 'audio') {
+      t.direction = 'sendrecv';
+      pc._audioSender = t.sender;
+      t.sender.replaceTrack(audioTrack).catch(() => {});
+    } else if (kind === 'video') {
+      t.direction = 'sendrecv';
+      pc._videoSender = t.sender;
+      t.sender.replaceTrack(videoTrack).catch(() => {});
+    }
+  });
+}
+
 // Deterministic offerer: the lower peerId always offers. Without this both sides
 // offer at once (glare) and one of the two connections dies.
 function ensureConnections() {
@@ -951,10 +999,13 @@ async function handleOffer(fromPeerId, sdp) {
     pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
     S.peerConnections[fromPeerId] = pc;
     setupPeerConnection(pc, fromPeerId);
-    attachLocalTracks(pc);
   }
   try {
+    // Apply the offer FIRST — this creates the transceivers for its m-lines.
+    // Only then attach our own tracks to those exact transceivers, rather than
+    // pre-creating our own and hoping they pair up correctly.
     await pc.setRemoteDescription(sdp);
+    syncLocalTracksToTransceivers(pc);
     const answer = await pc.createAnswer();
     await pc.setLocalDescription(answer);
     S.roomChannel.send({ type: 'broadcast', event: 'sdp-answer', payload: { from: S.myPeerId, to: fromPeerId, sdp: answer } });
