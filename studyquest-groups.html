@@ -91,7 +91,64 @@ try {
   --c-danger:#EF4444; --c-warn:#F59E0B; --c-ok:#10B981;
 }
 *{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
 body{font-family:'Space Grotesk',system-ui,sans-serif;background:var(--c-bg);color:var(--c-txt);overflow-x:hidden}
+body.in-room{overflow:hidden}
+
+/* ---- Room shell: fixed viewport, nothing ever scrolls ---- */
+.room-shell{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+.room-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-bottom:1px solid var(--c-border);flex-shrink:0}
+.room-body{flex:1;display:flex;min-height:0;position:relative}
+.room-main{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
+.stage{flex:1;min-height:0;padding:14px;display:flex;overflow:hidden}
+.tile-grid{flex:1;display:grid;gap:10px;min-height:0;min-width:0}
+.tile-grid .video-tile{aspect-ratio:auto;width:100%;height:100%;min-height:0;min-width:0}
+.spot-wrap{flex:1;display:flex;flex-direction:column;gap:10px;min-height:0}
+.spot-main{flex:1;min-height:0}
+.spot-strip{display:flex;gap:8px;height:84px;flex-shrink:0;overflow:hidden}
+.spot-strip .video-tile{aspect-ratio:16/9;height:100%;width:auto;flex:0 0 auto}
+
+/* ---- Timer bar ---- */
+.timer-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:10px 16px;border-bottom:1px solid var(--c-border);background:var(--c-surface);flex-shrink:0}
+
+/* ---- Control bar ---- */
+.room-controls{display:flex;align-items:center;justify-content:center;gap:10px;
+  padding:12px 16px;flex-shrink:0;background:var(--c-bg)}
+.ctl{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:44px;padding:0 18px;
+  border-radius:22px;font-size:13px;font-weight:500;cursor:pointer;border:1px solid var(--c-border);
+  background:var(--c-surface);color:var(--c-txt-2);transition:background .15s,color .15s,border-color .15s;white-space:nowrap}
+.ctl:hover{background:var(--c-surface-2);color:var(--c-txt)}
+.ctl-icon{width:44px;height:44px;padding:0;border-radius:50%}
+.ctl-on{background:var(--c-accent);border-color:var(--c-accent);color:var(--c-bg)}
+.ctl-off{background:rgba(239,68,68,.15);border-color:rgba(239,68,68,.35);color:#EF4444}
+.ctl-off:hover{background:rgba(239,68,68,.25);color:#EF4444}
+.ctl-danger{background:#EF4444;border-color:#EF4444;color:#fff}
+.ctl-danger:hover{background:#dc2626;color:#fff}
+.ctl-label{display:inline}
+
+/* ---- Chat ---- */
+.chat-panel{width:320px;flex-shrink:0;border-left:1px solid var(--c-border);background:var(--c-surface);
+  display:flex;flex-direction:column;min-height:0}
+.chat-head{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--c-border);flex-shrink:0}
+.chat-body{flex:1;overflow-y:auto;padding:12px 16px;display:flex;flex-direction:column;gap:10px;min-height:0}
+.chat-foot{padding:12px;border-top:1px solid var(--c-border);flex-shrink:0}
+.chat-close{display:none}
+
+@media (max-width: 900px){
+  .chat-panel{position:absolute;inset:0;z-index:40;width:100%;border-left:none;
+    transform:translateX(100%);transition:transform .22s ease;will-change:transform}
+  .chat-panel.open{transform:translateX(0)}
+  .chat-close{display:inline-flex}
+  .stage{padding:10px}
+  .room-controls{gap:8px;padding:10px}
+  .ctl{height:42px;padding:0 14px}
+  .ctl-icon{width:42px;height:42px;padding:0}
+  .ctl-label{display:none}
+  .hide-sm{display:none}
+  .timer-bar{padding:8px 12px}
+  .spot-strip{height:66px}
+}
 .tabular{font-variant-numeric:tabular-nums}
 ::-webkit-scrollbar{width:6px;height:6px}
 ::-webkit-scrollbar-track{background:var(--c-bg)}
@@ -138,6 +195,8 @@ label{display:block;font-size:12px;font-weight:500;color:var(--c-txt-2);margin-b
 .video-tile{position:relative;background:var(--c-surface-2);border:1px solid var(--c-border);border-radius:8px;overflow:hidden;aspect-ratio:16/9;display:flex;align-items:center;justify-content:center}
 .video-tile.speaking{border-color:var(--c-accent);box-shadow:0 0 0 2px var(--c-accent-dim)}
 .video-tile video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+/* Shared screens are letterboxed and never mirrored */
+.video-tile video.contain{object-fit:contain;transform:none;background:#000}
 .video-tile .tile-name{position:absolute;bottom:6px;left:8px;font-size:11px;padding:3px 7px;background:rgba(0,0,0,.6);border-radius:4px;color:#fff;display:flex;align-items:center;gap:4px}
 .video-tile .tile-mic-icon{display:flex;align-items:center}
 .video-tile .tile-badge{position:absolute;top:6px;left:8px;z-index:2;display:flex;align-items:center;gap:5px;font-size:11px;font-weight:600;padding:4px 8px;border-radius:6px;pointer-events:none}
@@ -158,6 +217,7 @@ input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appear
 <div id="app"></div>
 <div id="modal-root"></div>
 <div id="toast-root"></div>
+<div id="audio-sink" style="position:absolute;width:0;height:0;overflow:hidden"></div>
 
 <script>
 // ==========================================================
@@ -585,9 +645,12 @@ window.enterRoom = async function(roomId) {
   S.remoteStreams = {};
   S.spotlightPeerId = null;
   S.timer = { mode: 'stopwatch', durationSeconds: 0, endAt: null, running: false, startedAt: null, accumulatedSeconds: 0, lastHostId: null };
+  // Media MUST be ready before we join the channel, otherwise incoming offers
+  // get answered with empty transceivers and we never send audio or video.
+  await getLocalMedia();
+  render();
   await setupRoomChannel();
   await loadMessages();
-  await getLocalMedia();
   render();
 };
 
@@ -610,10 +673,7 @@ async function setupRoomChannel() {
       { peerId, userId, displayName, level, isHost: false }
     );
     broadcastMediaState();
-    // If I'm already in the channel, send an offer to the newcomer
-    if (S.localStream && !S.peerConnections[peerId]) {
-      await createOffer(peerId);
-    }
+    ensureConnections();
     renderParticipants();
   });
 
@@ -623,6 +683,7 @@ async function setupRoomChannel() {
     if (S.remoteStreams[peerId]) delete S.remoteStreams[peerId];
     if (S.participants[peerId]) delete S.participants[peerId];
     if (S.spotlightPeerId === peerId) S.spotlightPeerId = null;
+    removeRemoteAudio(peerId);
     renderParticipants();
     renderVideoGrid();
   });
@@ -678,6 +739,7 @@ async function setupRoomChannel() {
           level: p.level, isHost: p.isHost,
           audioEnabled: p.audioEnabled !== false,
           videoEnabled: p.videoEnabled === true,
+          sharing: p.sharing === true,
         };
       });
     });
@@ -688,8 +750,10 @@ async function setupRoomChannel() {
         if (S.peerConnections[peerId]) { S.peerConnections[peerId].close(); delete S.peerConnections[peerId]; }
         if (S.remoteStreams[peerId]) delete S.remoteStreams[peerId];
         if (S.spotlightPeerId === peerId) S.spotlightPeerId = null;
+        removeRemoteAudio(peerId);
       }
     });
+    ensureConnections();
     renderParticipants();
     renderVideoGrid();
   });
@@ -704,6 +768,7 @@ async function setupRoomChannel() {
         isHost: isHost(),
         audioEnabled: S.audioEnabled,
         videoEnabled: hasLiveVideo(),
+        sharing: !!S.screenStream,
       });
       // Announce arrival so others can offer
       channel.send({ type: 'broadcast', event: 'peer-join', payload: {
@@ -748,14 +813,23 @@ function hasLiveVideo() {
   return !!(S.videoEnabled && S.localStream && S.localStream.getVideoTracks().length);
 }
 
-// Always create one audio + one video transceiver, even if there is no track yet.
-// This lets us replaceTrack(null) to fully stop the camera and replaceTrack(track)
-// to bring it back without renegotiating.
+// One audio + one video transceiver per connection, always. `streams` must be
+// passed so the receiving side gets a real MediaStream instead of an empty array.
 function attachLocalTracks(pc) {
   const audioTrack = S.localStream?.getAudioTracks()[0] || null;
   const videoTrack = S.screenStream?.getVideoTracks()[0] || S.localStream?.getVideoTracks()[0] || null;
-  pc._audioSender = pc.addTransceiver(audioTrack || 'audio', { direction: 'sendrecv' }).sender;
-  pc._videoSender = pc.addTransceiver(videoTrack || 'video', { direction: 'sendrecv' }).sender;
+  const streams = S.localStream ? [S.localStream] : [];
+  pc._audioSender = pc.addTransceiver(audioTrack || 'audio', { direction: 'sendrecv', streams }).sender;
+  pc._videoSender = pc.addTransceiver(videoTrack || 'video', { direction: 'sendrecv', streams }).sender;
+}
+
+// Deterministic offerer: the lower peerId always offers. Without this both sides
+// offer at once (glare) and one of the two connections dies.
+function ensureConnections() {
+  if (!S.roomChannel) return;
+  Object.keys(S.participants).forEach(pid => {
+    if (!S.peerConnections[pid] && S.myPeerId < pid) createOffer(pid);
+  });
 }
 
 async function createOffer(peerId) {
@@ -764,9 +838,11 @@ async function createOffer(peerId) {
   S.peerConnections[peerId] = pc;
   setupPeerConnection(pc, peerId);
   attachLocalTracks(pc);
-  const offer = await pc.createOffer();
-  await pc.setLocalDescription(offer);
-  S.roomChannel.send({ type: 'broadcast', event: 'sdp-offer', payload: { from: S.myPeerId, to: peerId, sdp: offer } });
+  try {
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    S.roomChannel.send({ type: 'broadcast', event: 'sdp-offer', payload: { from: S.myPeerId, to: peerId, sdp: offer } });
+  } catch (e) { console.warn('Offer failed', e); }
 }
 
 async function handleOffer(fromPeerId, sdp) {
@@ -777,32 +853,54 @@ async function handleOffer(fromPeerId, sdp) {
     setupPeerConnection(pc, fromPeerId);
     attachLocalTracks(pc);
   }
-  await pc.setRemoteDescription(sdp);
-  const answer = await pc.createAnswer();
-  await pc.setLocalDescription(answer);
-  S.roomChannel.send({ type: 'broadcast', event: 'sdp-answer', payload: { from: S.myPeerId, to: fromPeerId, sdp: answer } });
+  try {
+    await pc.setRemoteDescription(sdp);
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+    S.roomChannel.send({ type: 'broadcast', event: 'sdp-answer', payload: { from: S.myPeerId, to: fromPeerId, sdp: answer } });
+    (pc._pendingIce || []).forEach(c => pc.addIceCandidate(c).catch(() => {}));
+    pc._pendingIce = [];
+  } catch (e) { console.warn('Answer failed', e); }
 }
 
 async function handleAnswer(fromPeerId, sdp) {
   const pc = S.peerConnections[fromPeerId];
   if (!pc) return;
-  await pc.setRemoteDescription(sdp);
+  try {
+    await pc.setRemoteDescription(sdp);
+    (pc._pendingIce || []).forEach(c => pc.addIceCandidate(c).catch(() => {}));
+    pc._pendingIce = [];
+  } catch (e) { console.warn('setRemoteDescription failed', e); }
 }
 
 async function handleIce(fromPeerId, candidate) {
   const pc = S.peerConnections[fromPeerId];
   if (!pc) return;
+  // Candidates can arrive before the remote description — queue them.
+  if (!pc.remoteDescription || !pc.remoteDescription.type) {
+    pc._pendingIce = pc._pendingIce || [];
+    pc._pendingIce.push(candidate);
+    return;
+  }
   try { await pc.addIceCandidate(candidate); } catch (e) { console.warn('ICE add failed', e); }
 }
 
 function setupPeerConnection(pc, peerId) {
+  pc._pendingIce = [];
   pc.onicecandidate = (e) => {
-    if (e.candidate) {
+    if (e.candidate && S.roomChannel) {
       S.roomChannel.send({ type: 'broadcast', event: 'ice-candidate', payload: { from: S.myPeerId, to: peerId, candidate: e.candidate } });
     }
   };
   pc.ontrack = (e) => {
-    S.remoteStreams[peerId] = e.streams[0];
+    // Build the stream ourselves — e.streams can legitimately be empty.
+    let ms = S.remoteStreams[peerId];
+    if (!ms) { ms = new MediaStream(); S.remoteStreams[peerId] = ms; }
+    if (!ms.getTracks().includes(e.track)) ms.addTrack(e.track);
+    // Audio plays through a dedicated element so it survives the camera being off.
+    if (e.track.kind === 'audio') attachRemoteAudio(peerId, ms);
+    e.track.onunmute = () => renderVideoGrid();
+    e.track.onmute = () => renderVideoGrid();
     renderVideoGrid();
   };
   pc.onconnectionstatechange = () => {
@@ -957,62 +1055,64 @@ function renderRoom() {
   const room = S.currentRoom;
   if (!room) return `<div class="p-8 text-center"><div class="text-sm text-txt-3">Room not found.</div><button class="btn btn-ghost btn-sm mt-3" onclick="leaveRoom()">Back to lobby</button></div>`;
   const host = isHost();
-  return `<div class="page-enter h-screen flex flex-col">
-    <!-- Top bar -->
-    <div class="flex items-center justify-between px-5 py-3 border-b border-border bg-bg flex-shrink-0">
+  return `<div class="room-shell">
+    <header class="room-top">
       <div class="flex items-center gap-3 min-w-0">
-        <button class="btn btn-ghost btn-sm" onclick="confirmLeaveRoom()">← Lobby</button>
+        <button class="ctl ctl-icon" onclick="confirmLeaveRoom()" title="Back to lobby">←</button>
         <div class="min-w-0">
           <div class="text-sm font-medium truncate">${escHtml(room.name)}</div>
-          ${room.subject ? `<div class="text-[10px] text-txt-3 uppercase tracking-wider">${escHtml(room.subject)}</div>` : ''}
-        </div>
-        <span class="text-[10px] flex items-center gap-1.5 flex-shrink-0 ml-1">
-          <span class="dot ${room.status === 'open' ? 'dot-ok' : 'dot-warn'}"></span>${room.status === 'open' ? 'Public' : 'Private'}
-        </span>
-      </div>
-      <div class="flex items-center gap-2 flex-shrink-0">
-        <div class="text-[10px] text-txt-3">Code: <span class="text-txt-2 tabular font-medium">${escHtml(room.invite_code)}</span></div>
-        <button class="btn btn-ghost btn-sm" onclick="copyInviteCode()">Copy</button>
-        ${host ? `<button class="btn btn-danger btn-sm" onclick="confirmEndSession()">End Session</button>` : ''}
-      </div>
-    </div>
-
-    <!-- Main area: video + chat -->
-    <div class="flex-1 flex min-h-0">
-      <div class="flex-1 flex flex-col min-w-0">
-        <!-- Timer bar -->
-        <div id="timer-bar" class="bg-surface border-b border-border px-5 py-4 flex items-center justify-between flex-shrink-0">${timerBarInner()}</div>
-
-        <!-- Video grid -->
-        <div class="flex-1 bg-bg p-4 overflow-auto" id="video-grid-container"></div>
-
-        <!-- Bottom controls -->
-        <div id="room-controls" class="bg-surface border-t border-border px-5 py-3 flex items-center justify-center gap-2 flex-shrink-0">
-          <button class="btn ${S.audioEnabled ? 'btn-ghost' : 'btn-danger'} btn-sm" onclick="toggleAudio()">${S.audioEnabled ? IC.mic : IC.micOff} ${S.audioEnabled ? 'Mute' : 'Unmute'}</button>
-          <button class="btn ${S.videoEnabled ? 'btn-ghost' : 'btn-danger'} btn-sm" onclick="toggleVideo()">${S.videoEnabled ? IC.video : IC.videoOff} ${S.videoEnabled ? 'Stop Video' : 'Start Video'}</button>
-          <button class="btn ${S.screenStream ? 'btn-accent' : 'btn-ghost'} btn-sm" onclick="toggleScreenShare()">${IC.screen} Share Screen</button>
-          <button class="btn btn-ghost btn-sm" onclick="toggleSpotlight()">${IC.spotlight} Spotlight</button>
-        </div>
-      </div>
-
-      <!-- Chat sidebar -->
-      <div class="w-80 border-l border-border bg-surface flex flex-col flex-shrink-0 hidden md:flex">
-        <div class="px-4 py-3 border-b border-border">
-          <div class="text-[10px] font-semibold tracking-[0.15em] uppercase text-txt-3">CHAT</div>
-        </div>
-        <div class="flex-1 overflow-y-auto px-4 py-3 space-y-2" id="chat-messages">
-          <div class="text-xs text-txt-3 text-center py-6">No messages yet. Say hi!</div>
-        </div>
-        <div class="p-3 border-t border-border">
-          <div class="flex gap-2">
-            <input id="chat-input" placeholder="Say something..." onkeydown="if(event.key==='Enter')sendChatMessage()" class="flex-1">
-            <button class="btn btn-accent btn-sm" onclick="sendChatMessage()">→</button>
+          <div class="text-[10px] text-txt-3 truncate tracking-wider uppercase">
+            ${room.subject ? escHtml(room.subject) + ' · ' : ''}${room.status === 'open' ? 'Public' : 'Private'} · ${escHtml(room.invite_code)}
           </div>
         </div>
       </div>
+      <div class="flex items-center gap-2 flex-shrink-0">
+        <button class="ctl hide-sm" onclick="copyInviteCode()">Copy code</button>
+        ${host ? `<button class="ctl ctl-danger" onclick="confirmEndSession()"><span class="ctl-label">End session</span><span class="md:hidden">End</span></button>` : ''}
+      </div>
+    </header>
+
+    <div class="room-body">
+      <main class="room-main">
+        <div id="timer-bar" class="timer-bar">${timerBarInner()}</div>
+        <div class="stage" id="video-grid-container"></div>
+        <div id="room-controls" class="room-controls">${controlsInner()}</div>
+      </main>
+
+      <aside id="chat-panel" class="chat-panel">
+        <div class="chat-head">
+          <div class="text-[10px] font-semibold tracking-[0.15em] uppercase text-txt-3">Chat</div>
+          <button class="ctl ctl-icon chat-close" onclick="toggleChat()">✕</button>
+        </div>
+        <div class="chat-body" id="chat-messages"></div>
+        <div class="chat-foot">
+          ${host
+            ? `<div class="flex gap-2">
+                 <input id="chat-input" placeholder="Message the room..." onkeydown="if(event.key==='Enter')sendChatMessage()" class="flex-1">
+                 <button class="ctl ctl-on ctl-icon" onclick="sendChatMessage()">→</button>
+               </div>`
+            : `<div class="text-[11px] text-txt-3 text-center py-2">Only the host can send messages</div>`}
+        </div>
+      </aside>
     </div>
   </div>`;
 }
+
+function controlsInner() {
+  const micOn = S.audioEnabled && !!S.localStream?.getAudioTracks().length;
+  const camOn = hasLiveVideo() && !S.screenStream;
+  return `
+    <button class="ctl ctl-icon ${micOn ? '' : 'ctl-off'}" onclick="toggleAudio()" title="${micOn ? 'Mute' : 'Unmute'}">${micOn ? IC.mic : IC.micOff}</button>
+    <button class="ctl ctl-icon ${camOn || S.screenStream ? '' : 'ctl-off'}" onclick="toggleVideo()" title="${S.videoEnabled ? 'Stop video' : 'Start video'}">${S.videoEnabled ? IC.video : IC.videoOff}</button>
+    <button class="ctl ctl-icon ${S.screenStream ? 'ctl-on' : ''}" onclick="toggleScreenShare()" title="Share screen">${IC.screen}</button>
+    <button class="ctl ctl-icon ${S.spotlightPeerId ? 'ctl-on' : ''}" onclick="toggleSpotlight()" title="Spotlight">${IC.spotlight}</button>
+    <button class="ctl ctl-icon md:hidden" onclick="toggleChat()" title="Chat">💬</button>`;
+}
+
+window.toggleChat = function() {
+  document.getElementById('chat-panel')?.classList.toggle('open');
+  renderChatMessages();
+};
 
 function renderVideoGrid() {
   const container = document.getElementById('video-grid-container');
@@ -1028,6 +1128,7 @@ function renderVideoGrid() {
     audioEnabled: S.audioEnabled && !!S.localStream?.getAudioTracks().length,
     videoOn: !!S.screenStream || (S.videoEnabled && localHasCam),
     cameraMissing: !S.localStream,
+    contain: !!S.screenStream,
     level: level(),
   });
   // Remote tiles — one per participant, video shown only if they say it's on
@@ -1041,18 +1142,23 @@ function renderVideoGrid() {
       audioEnabled: p.audioEnabled !== false,
       videoOn: p.videoEnabled === true && !!stream && stream.getVideoTracks().length > 0,
       cameraMissing: false,
+      contain: p.sharing === true,
       level: p.level,
     });
   });
 
   const isSpotlight = !!S.spotlightPeerId;
   const spotlightTile = tiles.find(t => t.peerId === S.spotlightPeerId);
+  const narrow = window.innerWidth < 900;
+  const n = tiles.length;
+  const cols = narrow ? (n <= 2 ? 1 : 2) : (n <= 1 ? 1 : n <= 4 ? 2 : n <= 9 ? 3 : 4);
+  const rows = Math.ceil(n / cols);
 
   // Rebuild only when the LAYOUT changes (who's here, whose video is on, spotlight).
   // Mute state is overlay-only and must never tear down the <video> elements.
   const sig = JSON.stringify([
-    S.spotlightPeerId,
-    tiles.map(t => `${t.peerId}:${t.videoOn ? 1 : 0}:${t.cameraMissing ? 1 : 0}`)
+    S.spotlightPeerId, cols, rows,
+    tiles.map(t => `${t.peerId}:${t.videoOn ? 1 : 0}:${t.cameraMissing ? 1 : 0}:${t.contain ? 1 : 0}`)
   ]);
   if (sig === S._gridSig && container.childElementCount) {
     updateTileOverlays(tiles);
@@ -1062,13 +1168,11 @@ function renderVideoGrid() {
   S._gridSig = sig;
 
   container.innerHTML = isSpotlight && spotlightTile
-    ? `<div class="h-full flex flex-col gap-3">
-        <div class="flex-1 min-h-0">${renderTile(spotlightTile, true)}</div>
-        <div class="flex gap-2 overflow-x-auto pb-2">
-          ${tiles.filter(t => t.peerId !== S.spotlightPeerId).map(t => renderTile(t, false, true)).join('')}
-        </div>
+    ? `<div class="spot-wrap">
+        <div class="spot-main">${renderTile(spotlightTile, true)}</div>
+        ${n > 1 ? `<div class="spot-strip">${tiles.filter(t => t.peerId !== S.spotlightPeerId).slice(0, 6).map(t => renderTile(t, false, true)).join('')}</div>` : ''}
       </div>`
-    : `<div class="grid gap-3 h-full" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">${tiles.map(t => renderTile(t, false)).join('')}</div>`;
+    : `<div class="tile-grid" style="grid-template-columns:repeat(${cols},minmax(0,1fr));grid-template-rows:repeat(${rows},minmax(0,1fr))">${tiles.map(t => renderTile(t, false)).join('')}</div>`;
 
   // Attach streams
   attachStreams(tiles);
@@ -1097,7 +1201,7 @@ function renderTile(t, spotlight = false, mini = false) {
   const placeholderLabel = t.cameraMissing ? 'Camera unavailable' : 'Camera off';
   return `<div id="tile-${t.peerId}" class="video-tile ${spotlight ? 'spotlight' : ''} ${mini ? 'min-w-[180px]' : ''}" onclick="setSpotlight('${t.peerId}')">
     ${t.videoOn && t.stream
-      ? `<video id="video-${t.peerId}" autoplay playsinline ${t.isLocal ? 'muted' : ''}></video>`
+      ? `<video id="video-${t.peerId}" class="${t.contain ? 'contain' : ''}" autoplay playsinline muted></video>`
       : `<div class="flex flex-col items-center justify-center text-txt-3">
           <div class="rounded-full bg-surface-3 flex items-center justify-center text-accent font-semibold mb-2" style="width:${av}px;height:${av}px;font-size:${mini ? 13 : 18}px">${escHtml((t.displayName||'?')[0].toUpperCase())}</div>
           ${mini ? '' : `<div class="text-[10px]">${placeholderLabel}</div>`}
@@ -1158,7 +1262,9 @@ async function loadMessages() {
 }
 
 window.sendChatMessage = async function() {
+  if (!isHost()) { toast('Only the host can send messages', 'err'); return; }
   const input = document.getElementById('chat-input');
+  if (!input) return;
   const content = input.value.trim();
   if (!content) return;
   try {
@@ -1180,6 +1286,7 @@ function broadcastMediaState() {
     isHost: isHost(),
     audioEnabled: S.audioEnabled,
     videoEnabled: hasLiveVideo(),
+    sharing: !!S.screenStream,
   }).catch(() => {});
 }
 
@@ -1206,7 +1313,7 @@ window.toggleVideo = async function() {
     }
   } else {
     try {
-      const cam = await navigator.mediaDevices.getUserMedia({ video: true });
+      const cam = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } } });
       const track = cam.getVideoTracks()[0];
       if (!S.localStream) S.localStream = new MediaStream();
       S.localStream.addTrack(track);
@@ -1228,11 +1335,7 @@ window.toggleVideo = async function() {
 
 function updateRoomControls() {
   const bar = document.getElementById('room-controls');
-  if (!bar) return;
-  bar.innerHTML = `<button class="btn ${S.audioEnabled ? 'btn-ghost' : 'btn-danger'} btn-sm" onclick="toggleAudio()">${S.audioEnabled ? IC.mic : IC.micOff} ${S.audioEnabled ? 'Mute' : 'Unmute'}</button>
-    <button class="btn ${S.videoEnabled ? 'btn-ghost' : 'btn-danger'} btn-sm" onclick="toggleVideo()">${S.videoEnabled ? IC.video : IC.videoOff} ${S.videoEnabled ? 'Stop Video' : 'Start Video'}</button>
-    <button class="btn ${S.screenStream ? 'btn-accent' : 'btn-ghost'} btn-sm" onclick="toggleScreenShare()">${IC.screen} Share Screen</button>
-    <button class="btn btn-ghost btn-sm" onclick="toggleSpotlight()">${IC.spotlight} Spotlight</button>`;
+  if (bar) bar.innerHTML = controlsInner();
 }
 
 window.toggleScreenShare = async function() {
@@ -1245,7 +1348,8 @@ window.toggleScreenShare = async function() {
       if (pc._videoSender) pc._videoSender.replaceTrack(camTrack).catch(()=>{});
     });
     broadcastMediaState();
-    render();
+    updateRoomControls();
+    renderVideoGrid();
     return;
   }
   try {
@@ -1256,7 +1360,8 @@ window.toggleScreenShare = async function() {
       if (pc._videoSender) pc._videoSender.replaceTrack(screenTrack).catch(()=>{});
     });
     broadcastMediaState();
-    render();
+    updateRoomControls();
+    renderVideoGrid();
   } catch (e) { toast('Screen share cancelled or denied', 'err'); }
 };
 
@@ -1340,6 +1445,8 @@ async function awardXpAndCleanup() {
       }
     } catch (e) { toast('Session ended, but XP save failed', 'err'); }
   }
+  const sink = document.getElementById('audio-sink');
+  if (sink) sink.innerHTML = '';
   S.currentRoomId = null;
   S.currentRoom = null;
   S.participants = {};
@@ -1358,6 +1465,7 @@ function renderLobbyContent() {
 function render() {
   const app = document.getElementById('app');
   if (!S.session) { app.innerHTML = renderAuth(); return; }
+  document.body.classList.toggle('in-room', S.page === 'room');
   if (S.page === 'lobby') {
     app.innerHTML = `<div id="app-content">${renderLobby()}</div>`;
   } else if (S.page === 'room') {
@@ -1471,7 +1579,11 @@ async function init() {
   } catch (e) { console.error('Init error:', e); }
   render();
   // Re-render every second while in a room (for timer)
-  // tickTimer (started per-room) already drives the display; nothing needed here.
+  let rzT;
+  window.addEventListener('resize', () => {
+    clearTimeout(rzT);
+    rzT = setTimeout(() => { if (S.page === 'room') renderVideoGrid(); }, 120);
+  });
 }
 init();
 </script>
