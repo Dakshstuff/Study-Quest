@@ -793,7 +793,10 @@ async function setupRoomChannel() {
 
 async function getLocalMedia() {
   try {
-    S.localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+    S.localStream = await navigator.mediaDevices.getUserMedia({
+      video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+    });
   } catch (e) {
     try {
       S.localStream = await navigator.mediaDevices.getUserMedia({ video: false, audio: true });
@@ -805,7 +808,38 @@ async function getLocalMedia() {
       S.audioEnabled = false;
     }
   }
+  if (S.localStream) {
+    S.audioEnabled = S.localStream.getAudioTracks().length > 0;
+    S.videoEnabled = S.localStream.getVideoTracks().length > 0;
+    S.localStream.getAudioTracks().forEach(t => t.enabled = S.audioEnabled);
+  }
   renderVideoGrid();
+}
+
+// Browsers block autoplaying audio until the page has been interacted with.
+function unlockAudio() {
+  document.querySelectorAll('#audio-sink audio').forEach(a => a.play().catch(() => {}));
+}
+document.addEventListener('click', unlockAudio);
+document.addEventListener('touchstart', unlockAudio);
+
+function attachRemoteAudio(peerId, stream) {
+  const sink = document.getElementById('audio-sink');
+  if (!sink) return;
+  let el = document.getElementById(`audio-${peerId}`);
+  if (!el) {
+    el = document.createElement('audio');
+    el.id = `audio-${peerId}`;
+    el.autoplay = true;
+    el.playsInline = true;
+    sink.appendChild(el);
+  }
+  if (el.srcObject !== stream) el.srcObject = stream;
+  el.play().catch(() => {});
+}
+
+function removeRemoteAudio(peerId) {
+  document.getElementById(`audio-${peerId}`)?.remove();
 }
 
 function hasLiveVideo() {
@@ -1252,8 +1286,10 @@ function renderChatMessages() {
 async function loadMessages() {
   S.messages = await db.getMessages(S.currentRoomId);
   renderChatMessages();
-  // Subscribe to new messages
-  S.supabase.channel(`msgs:${S.currentRoomId}`)
+  // Tear down any previous subscription on this channel name before creating a new one —
+  // Supabase throws if you .on() a channel that's already subscribed.
+  if (S.msgsChannel) { S.supabase.removeChannel(S.msgsChannel); S.msgsChannel = null; }
+  S.msgsChannel = S.supabase.channel(`msgs:${S.currentRoomId}`)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'study_room_messages', filter: `room_id=eq.${S.currentRoomId}` }, (payload) => {
       S.messages.push(payload.new);
       renderChatMessages();
@@ -1426,6 +1462,7 @@ async function awardXpAndCleanup() {
     S.roomChannel.unsubscribe();
     S.roomChannel = null;
   }
+  if (S.msgsChannel) { S.supabase.removeChannel(S.msgsChannel); S.msgsChannel = null; }
   // Award XP — focused time only (clock running)
   const seconds = S.focusedSeconds;
   const xp = Math.round((seconds / 3600) * XP_PER_HOUR);
