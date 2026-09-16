@@ -264,6 +264,8 @@ const S = {
   sessionDurationSeconds: 0,
   focusedSeconds: 0,
   _gridSig: null,
+  presenceMissing: {}, // peerId -> timestamp first noticed absent (grace period before removal)
+  connWatchdog: null,
 };
 
 // ==========================================================
@@ -644,6 +646,7 @@ window.enterRoom = async function(roomId) {
   S.peerConnections = {};
   S.remoteStreams = {};
   S.spotlightPeerId = null;
+  S.presenceMissing = {};
   S.timer = { mode: 'stopwatch', durationSeconds: 0, endAt: null, running: false, startedAt: null, accumulatedSeconds: 0, lastHostId: null };
   // Media MUST be ready before we join the channel, otherwise incoming offers
   // get answered with empty transceivers and we never send audio or video.
@@ -730,7 +733,9 @@ async function setupRoomChannel() {
   // Presence
   channel.on('presence', { event: 'sync' }, () => {
     const state = channel.presenceState();
-    // Presence is the source of truth for who is here AND their mic/camera state
+    // Presence is the source of truth for who is here AND their mic/camera state.
+    // We only ADD/UPDATE here — a single missed heartbeat is normal network noise,
+    // not a departure, so removal is handled separately with a grace period.
     Object.values(state).forEach(presences => {
       presences.forEach(p => {
         if (!p.peerId || p.peerId === S.myPeerId) return;
@@ -741,17 +746,8 @@ async function setupRoomChannel() {
           videoEnabled: p.videoEnabled === true,
           sharing: p.sharing === true,
         };
+        delete S.presenceMissing[p.peerId];
       });
-    });
-    // Remove participants who left
-    Object.keys(S.participants).forEach(peerId => {
-      if (!state[peerId] && peerId !== S.myPeerId) {
-        delete S.participants[peerId];
-        if (S.peerConnections[peerId]) { S.peerConnections[peerId].close(); delete S.peerConnections[peerId]; }
-        if (S.remoteStreams[peerId]) delete S.remoteStreams[peerId];
-        if (S.spotlightPeerId === peerId) S.spotlightPeerId = null;
-        removeRemoteAudio(peerId);
-      }
     });
     ensureConnections();
     renderParticipants();
@@ -789,6 +785,13 @@ async function setupRoomChannel() {
     // XP is earned for focused time only — the clock has to be running
     if (S.timer.running) S.focusedSeconds++;
   }, 1000);
+  // Connection watchdog: heals any connection that should exist but doesn't
+  // (e.g. after a transient failure) — cheap and idempotent.
+  if (S.connWatchdog) clearInterval(S.connWatchdog);
+  S.connWatchdog = setInterval(() => {
+    pruneStaleParticipants();
+    ensureConnections();
+  }, 4000);
 }
 
 async function getLocalMedia() {
@@ -866,6 +869,28 @@ function ensureConnections() {
   });
 }
 
+// A single missed presence heartbeat is normal network jitter. Only drop a
+// participant — and tear down their connection — after they've been absent
+// for several consecutive checks in a row.
+function pruneStaleParticipants() {
+  if (!S.roomChannel) return;
+  const state = S.roomChannel.presenceState();
+  const now = Date.now();
+  Object.keys(S.participants).forEach(peerId => {
+    if (state[peerId] && state[peerId].length) { delete S.presenceMissing[peerId]; return; }
+    if (!S.presenceMissing[peerId]) { S.presenceMissing[peerId] = now; return; }
+    if (now - S.presenceMissing[peerId] > 7000) {
+      delete S.presenceMissing[peerId];
+      delete S.participants[peerId];
+      if (S.peerConnections[peerId]) { S.peerConnections[peerId].close(); delete S.peerConnections[peerId]; }
+      delete S.remoteStreams[peerId];
+      if (S.spotlightPeerId === peerId) S.spotlightPeerId = null;
+      removeRemoteAudio(peerId);
+      renderVideoGrid();
+    }
+  });
+}
+
 async function createOffer(peerId) {
   if (S.peerConnections[peerId]) return;
   const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
@@ -938,7 +963,22 @@ function setupPeerConnection(pc, peerId) {
     renderVideoGrid();
   };
   pc.onconnectionstatechange = () => {
-    if (pc.connectionState === 'failed') pc.restartIce();
+    if (pc.connectionState === 'failed') {
+      pc.restartIce();
+      // If the restart doesn't recover shortly, tear down fully so the watchdog
+      // rebuilds from scratch instead of leaving a zombie connection carrying no media.
+      setTimeout(() => {
+        if (S.peerConnections[peerId] === pc && pc.connectionState === 'failed') {
+          pc.close();
+          delete S.peerConnections[peerId];
+          delete S.remoteStreams[peerId];
+          removeRemoteAudio(peerId);
+          renderVideoGrid();
+        }
+      }, 4000);
+    } else if (pc.connectionState === 'closed' && S.peerConnections[peerId] === pc) {
+      delete S.peerConnections[peerId];
+    }
   };
 }
 
@@ -1163,6 +1203,7 @@ function renderVideoGrid() {
     videoOn: !!S.screenStream || (S.videoEnabled && localHasCam),
     cameraMissing: !S.localStream,
     contain: !!S.screenStream,
+    isHost: isHost(),
     level: level(),
   });
   // Remote tiles — one per participant, video shown only if they say it's on
@@ -1177,6 +1218,7 @@ function renderVideoGrid() {
       videoOn: p.videoEnabled === true && !!stream && stream.getVideoTracks().length > 0,
       cameraMissing: false,
       contain: p.sharing === true,
+      isHost: p.isHost === true,
       level: p.level,
     });
   });
@@ -1243,6 +1285,7 @@ function renderTile(t, spotlight = false, mini = false) {
     <div class="tile-badge tile-badge-muted" data-mute-badge style="display:${t.audioEnabled ? 'none' : 'flex'}">${IC.micOff}${mini ? '' : `<span>${t.isLocal ? 'You are muted' : 'Muted'}</span>`}</div>
     <div class="tile-name">
       <span class="truncate">${name}</span>
+      ${t.isHost ? `<span class="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-accent text-bg">HOST</span>` : ''}
       <span class="text-[9px] text-accent">L${t.level}</span>
     </div>
   </div>`;
@@ -1437,8 +1480,11 @@ window.leaveRoom = async function() {
   render();
 };
 
-window.endSession = async function() {
-  if (S.roomChannel) S.roomChannel.send({ type: 'broadcast', event: 'session-end', payload: {} });
+    try {
+      S.localStream = await navigator.mediaDevices.getUserMedia({ video: false, audio: true });
+      S.videoEnabled = false;
+      toast('Camera unavailable — connected with mic only. Tap the camera icon to retry.', 'info');
+    } catch (e2) {
   await db.endRoom(S.currentRoomId);
   await awardXpAndCleanup();
   closeModal();
@@ -1450,6 +1496,7 @@ async function awardXpAndCleanup() {
   // Stop intervals
   if (S.timerInterval) { clearInterval(S.timerInterval); S.timerInterval = null; }
   if (S.sessionInterval) { clearInterval(S.sessionInterval); S.sessionInterval = null; }
+  if (S.connWatchdog) { clearInterval(S.connWatchdog); S.connWatchdog = null; }
   // Close peer connections
   Object.values(S.peerConnections).forEach(pc => pc.close());
   S.peerConnections = {};
