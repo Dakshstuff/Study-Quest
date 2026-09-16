@@ -237,6 +237,50 @@
             .board-container { grid-template-columns: 1fr; }
         }
 
+        /* --------- Preloader --------- */
+        #preloader { position: fixed; inset: 0; z-index: 99999; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+        #preloader.pl-gone { display: none; }
+        .pl-panel { position: fixed; top: 0; bottom: 0; width: 50%; background: var(--c-bg); z-index: 1; transition: transform 0.7s cubic-bezier(0.76,0,0.24,1); }
+        .pl-panel-l { left: 0; }
+        .pl-panel-r { right: 0; }
+        #preloader.pl-exit .pl-panel-l { transform: translateX(-100%); }
+        #preloader.pl-exit .pl-panel-r { transform: translateX(100%); }
+
+        .pl-inner { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 16px; opacity: 0; animation: plInnerIn 0.5s ease-out 0.15s forwards; transition: opacity 0.25s ease-out, transform 0.3s ease-out; }
+        #preloader.pl-exit .pl-inner { opacity: 0; transform: scale(0.96); animation: none; }
+        @keyframes plInnerIn { to { opacity: 1; } }
+
+        .pl-mark { width: 12px; height: 12px; border: 1.5px solid var(--c-accent); transform: scale(0) rotate(45deg); opacity: 0; animation: plMarkIn 0.5s cubic-bezier(0.22,1,0.36,1) 0.2s forwards; }
+        @keyframes plMarkIn { to { transform: scale(1) rotate(45deg); opacity: 1; } }
+
+        .pl-wordmark { font-family: 'Space Grotesk', sans-serif; font-size: 12px; font-weight: 600; color: var(--c-txt); opacity: 0; animation: plWordIn 0.7s cubic-bezier(0.22,1,0.36,1) 0.5s forwards; }
+        @keyframes plWordIn { 0% { opacity: 0; letter-spacing: 0.9em; } 100% { opacity: 1; letter-spacing: 0.35em; } }
+
+        .pl-line { width: 0px; height: 1px; background: var(--c-border); position: relative; overflow: hidden; animation: plLineGrow 0.45s cubic-bezier(0.4,0,0.2,1) 0.9s forwards; }
+        @keyframes plLineGrow { to { width: 140px; } }
+        .pl-line-fill { position: absolute; left: 0; top: 0; height: 100%; width: 0%; background: var(--c-accent); }
+
+        .pl-pct { font-family: 'Space Grotesk', monospace; font-size: 10px; color: var(--c-txt-3); font-variant-numeric: tabular-nums; letter-spacing: 0.05em; opacity: 0; animation: plPctIn 0.4s ease-out 1.2s forwards; }
+        @keyframes plPctIn { to { opacity: 1; } }
+        
+        /* --------- Auth button loader --------- */
+        #auth-submit-btn { position: relative; overflow: hidden; }
+        .auth-btn-label, .auth-btn-loader, .auth-btn-check { transition: opacity 0.2s ease, transform 0.2s ease; }
+        .auth-btn-loader, .auth-btn-check { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 5px; opacity: 0; transform: translateY(6px); pointer-events: none; }
+        .auth-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0.3; animation: authDotPulse 1s ease-in-out infinite; }
+        .auth-dot:nth-child(2) { animation-delay: 0.15s; }
+        .auth-dot:nth-child(3) { animation-delay: 0.3s; }
+        @keyframes authDotPulse { 0%, 60%, 100% { opacity: 0.25; transform: scale(0.7); } 30% { opacity: 1; transform: scale(1); } }
+        .auth-btn-check { font-size: 14px; font-weight: 700; }
+        #auth-submit-btn.btn-loading .auth-btn-label { opacity: 0; transform: translateY(-6px); }
+        #auth-submit-btn.btn-loading .auth-btn-loader { opacity: 1; transform: translateY(0); }
+        #auth-submit-btn.btn-success .auth-btn-label, #auth-submit-btn.btn-success .auth-btn-loader { opacity: 0; }
+        #auth-submit-btn.btn-success .auth-btn-check { opacity: 1; transform: translateY(0) scale(1); animation: authCheckPop 0.4s cubic-bezier(0.34,1.56,0.64,1); }
+        @keyframes authCheckPop { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        #auth-submit-btn.btn-error { animation: authShake 0.4s ease; }
+        @keyframes authShake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
+        #auth-status-line { transition: opacity 0.2s ease; }
+
         /* --------- Habits page + tracker ------------ */
         .habits-page { display: flex; flex-direction: column; gap: 12px; height: calc(100vh - 180px); min-height: 400px; }
         @media (min-width: 768px) { .habits-page { height: calc(100vh - 64px); } }
@@ -272,6 +316,54 @@
     </style>
 </head>
 <body class="bg-bg text-txt min-h-screen">
+    <div id="preloader">
+        <div class="pl-panel pl-panel-l"></div>
+        <div class="pl-panel pl-panel-r"></div>
+        <div class="pl-inner">
+            <div class="pl-mark"></div>
+            <div class="pl-wordmark">STUDY QUEST</div>
+            <div class="pl-line"><span class="pl-line-fill" id="pl-line-fill"></span></div>
+            <div class="pl-pct"><span id="pl-pct-num">0</span>%</div>
+        </div>
+    </div>
+    <script>
+    (function() {
+        window._plStart = performance.now();
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const pctEl = document.getElementById('pl-pct-num');
+        const fillEl = document.getElementById('pl-line-fill');
+        let displayed = 0, target = 0;
+        function frame() {
+            if (displayed < target) {
+                displayed = Math.min(target, displayed + Math.max(0.6, (target - displayed) * 0.15));
+                if (pctEl) pctEl.textContent = Math.round(displayed);
+                if (fillEl) fillEl.style.width = displayed + '%';
+            }
+            requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+        window._plSetProgress = function(p) { target = Math.max(target, Math.min(100, p)); };
+        window._plFinish = function() {
+            target = 100;
+            const minTime = reduced ? 0 : 1900;
+            const wait = Math.max(0, minTime - (performance.now() - window._plStart));
+            setTimeout(function() {
+                const check = setInterval(function() {
+                    if (displayed >= 99.5) {
+                        clearInterval(check);
+                        const pl = document.getElementById('preloader');
+                        if (pl) {
+                            pl.classList.add('pl-exit');
+                            setTimeout(() => pl.classList.add('pl-gone'), reduced ? 50 : 750);
+                        }
+        // Failsafe: no matter what happens elsewhere, never let the preloader hang past 8s
+        setTimeout(function() { if (window._plFinish) window._plFinish(); }, 8000);
+                    }
+                }, 20);
+            }, wait);
+        };
+    })();
+    </script>
     <div id="app" class="min-h-screen"></div>
     <div id="modal-root"></div>
     <div id="toast-root"></div>
@@ -413,6 +505,34 @@
             el.getAnimations().forEach(a => a.cancel());
             el.animate(keyframes, { duration: keyframes.length * (1000 / 60), fill: 'forwards', easing: 'linear' });
         }
+
+        const AUTH_STATUS_MESSAGES = ['Authenticating…', 'Verifying credentials…', 'Loading your quest data…', 'Almost there…'];
+        let _authStatusInterval = null;
+
+        function startAuthStatusCycle() {
+            const el = document.getElementById('auth-status-line');
+            if (!el) return;
+            let i = 0;
+            el.textContent = AUTH_STATUS_MESSAGES[0];
+            el.style.opacity = '1';
+            _authStatusInterval = setInterval(() => {
+                i = (i + 1) % AUTH_STATUS_MESSAGES.length;
+                el.style.opacity = '0';
+                setTimeout(() => { el.textContent = AUTH_STATUS_MESSAGES[i]; el.style.opacity = '1'; }, 200);
+            }, 1400);
+        }
+        function stopAuthStatusCycle() {
+            if (_authStatusInterval) { clearInterval(_authStatusInterval); _authStatusInterval = null; }
+            const el = document.getElementById('auth-status-line');
+            if (el) { el.style.opacity = '0'; el.textContent = ''; }
+        }
+        function setAuthButtonState(state) {
+            const btn = document.getElementById('auth-submit-btn');
+            if (!btn) return;
+            btn.classList.remove('btn-loading', 'btn-success', 'btn-error');
+            if (state !== 'idle') btn.classList.add('btn-' + state);
+        }
+        function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
         
         function playLevelUpDing() {
             try {
@@ -1810,7 +1930,12 @@
                         ${!isReset ? `<div><label>Password</label><input id="auth-pass" type="password" placeholder="Min 6 characters"></div>` : ''}
                         ${S.authError ? `<div class="text-xs text-danger">${S.authError}</div>` : ''}
                         ${S.authSuggestSignup ? `<button class="btn btn-accent w-full" onclick="goToSignupFromLogin()">Create an account instead</button>` : ''}
-                        <button class="btn ${S.authSuggestSignup ? 'btn-ghost' : 'btn-accent'} w-full" onclick="handleAuth()">${isReset ? 'Send Reset Link' : isLogin ? 'Log In' : 'Sign Up'}</button>
+                        <button class="btn ${S.authSuggestSignup ? 'btn-ghost' : 'btn-accent'} w-full" id="auth-submit-btn" onclick="handleAuth()">
+    <span class="auth-btn-label">${isReset ? 'Send Reset Link' : isLogin ? 'Log In' : 'Sign Up'}</span>
+    <span class="auth-btn-loader"><span class="auth-dot"></span><span class="auth-dot"></span><span class="auth-dot"></span></span>
+    <span class="auth-btn-check">✓</span>
+</button>
+<div id="auth-status-line" class="text-[11px] text-txt-3 text-center h-4 opacity-0"></div>
                     </div>
                     <div class="mt-4 text-center text-xs text-txt-3">
                         ${isReset ? `<button class="hover:text-txt transition-colors" onclick="S.authMode='login';S.authError='';S.authSuggestSignup=false;render()">Back to login</button>`
@@ -2621,32 +2746,61 @@
         };
 
         window.handleAuth = async function() {
+            if (S._authSubmitting) return;
             S.authError = '';
             const email = document.getElementById('auth-email')?.value.trim();
             const pass = document.getElementById('auth-pass')?.value;
             const name = document.getElementById('auth-name')?.value.trim();
             if (!email) { S.authError = 'Email required.'; render(); return; }
+            if (S.authMode !== 'reset' && !pass) { S.authError = 'Password required.'; render(); return; }
+
+            S._authSubmitting = true;
+            setAuthButtonState('loading');
+            startAuthStatusCycle();
+
             try {
                 if (S.authMode === 'reset') {
-                    const { data, error } = await S.supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.href });
+                    const { error } = await S.supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.href });
                     if (error) throw error;
+                    setAuthButtonState('success');
+                    await sleep(500);
                     toast('Password reset link sent! Check your email.', 'info');
-                    S.authMode = 'login'; S.authError = 'Check your email for the reset link.'; render(); return;
+                    S.authMode = 'login'; S.authError = 'Check your email for the reset link.';
+                    S._authSubmitting = false; stopAuthStatusCycle();
+                    render(); return;
                 }
                 if (S.authMode === 'signup') {
-                    if (!pass) { S.authError = 'Password required.'; render(); return; }
                     const data = await db.signUp(email, pass, name || email.split('@')[0]);
-                    if (data?.user && !data?.session) { toast('Account created! Check your email to verify.', 'info'); S.authMode = 'login'; S.authError = 'Check your email for the verification link.'; render(); return; }
-                    else if (data?.session) { S.user = data.user; S.session = data.session; await loadAllData(); render(); return; }
+                    if (data?.user && !data?.session) {
+                        setAuthButtonState('success');
+                        await sleep(500);
+                        toast('Account created! Check your email to verify.', 'info');
+                        S.authMode = 'login'; S.authError = 'Check your email for the verification link.';
+                        S._authSubmitting = false; stopAuthStatusCycle();
+                        render(); return;
+                    } else if (data?.session) {
+                        S.user = data.user; S.session = data.session;
+                        await loadAllData();
+                        setAuthButtonState('success');
+                        await sleep(400);
+                        S._authSubmitting = false; stopAuthStatusCycle();
+                        render(); return;
+                    }
                 }
-                if (!pass) { S.authError = 'Password required.'; render(); return; }
                 const data = await db.signIn(email, pass);
                 S.user = data.user; S.session = data.session;
                 S.authSuggestSignup = false;
                 await loadAllData();
+                setAuthButtonState('success');
+                await sleep(400);
                 if (S.subjects.length || S.tasks.length || S.habits.length) S.onboardStep = 4;
+                S._authSubmitting = false; stopAuthStatusCycle();
                 render();
             } catch(e) {
+                S._authSubmitting = false;
+                stopAuthStatusCycle();
+                setAuthButtonState('error');
+                setTimeout(() => setAuthButtonState('idle'), 450);
                 const msg = e.message || 'Authentication failed.';
                 const looksUnregistered = S.authMode === 'login' && /invalid login credentials/i.test(msg);
                 if (looksUnregistered) {
@@ -3534,11 +3688,14 @@
         // INITIALIZATION
         // ==========================================================
         async function init() {
-            loadTheme();
-            localStorage.setItem('sb_url', SUPABASE_URL);
-            localStorage.setItem('sb_key', SUPABASE_ANON_KEY);
             try {
+                loadTheme();
+                if (window._plSetProgress) window._plSetProgress(15);
+                localStorage.setItem('sb_url', SUPABASE_URL);
+                localStorage.setItem('sb_key', SUPABASE_ANON_KEY);
                 initSupabase(SUPABASE_URL, SUPABASE_ANON_KEY);
+                if (window._plSetProgress) window._plSetProgress(30);
+
                 S.supabase.auth.onAuthStateChange((event, session) => {
                     if (event === 'PASSWORD_RECOVERY') {
                         S.passwordRecovery = true;
@@ -3547,35 +3704,48 @@
                         render();
                     }
                 });
-                const session = await db.getSession();
+
+                const session = await Promise.race([
+                    db.getSession(),
+                    new Promise(resolve => setTimeout(() => resolve(null), 6000))
+                ]);
+                if (window._plSetProgress) window._plSetProgress(50);
+
                 if (session) {
                     S.user = session.user;
                     S.session = session;
                     await loadAllData();
+                    if (window._plSetProgress) window._plSetProgress(85);
                     if (S.subjects.length || S.tasks.length || S.habits.length) S.onboardStep = 4;
                     if (localStorage.getItem('sq_notifications_enabled') === '1' && 'Notification' in window && Notification.permission === 'granted') {
                         startNotificationChecks();
                     }
                 }
-            } catch (e) { console.error('Initialization error:', e); toast('Failed to connect to Supabase: ' + e.message, 'err'); }
-            S.favoriteThemes = JSON.parse(localStorage.getItem('sq_fav_themes') || '[]');
-            window.addEventListener('hashchange', () => { getCurrentPage(); render(); });
-            window.addEventListener('resize', () => {
-                const indicator = document.getElementById('nav-liquid-bg');
-                const activeItem = document.querySelector('aside .nav-item.active');
-                if (indicator && activeItem) { const newY = activeItem.offsetTop + (activeItem.offsetHeight - 24) / 2; indicator.style.transition = 'none'; indicator.style.transform = `translateY(${newY}px)`; }
-            });
-            getCurrentPage();
-            render();
-            setTimeout(initScrollObserver, 100);
-            const resyncIndicator = () => {
-                const indicator = document.getElementById('nav-liquid-bg');
-                const activeItem = document.querySelector('aside .nav-item.active');
-                if (indicator && activeItem) { indicator.style.transition = 'none'; indicator.style.height = `${activeItem.offsetHeight}px`; indicator.style.transform = `translateY(${activeItem.offsetTop}px)`; }
-            };
-            if (document.fonts) document.fonts.ready.then(resyncIndicator);
-            window.addEventListener('load', resyncIndicator);
-            setTimeout(resyncIndicator, 150);
+            } catch (e) {
+                console.error('Initialization error:', e);
+                toast('Failed to connect to Supabase: ' + e.message, 'err');
+            } finally {
+                S.favoriteThemes = JSON.parse(localStorage.getItem('sq_fav_themes') || '[]');
+                window.addEventListener('hashchange', () => { getCurrentPage(); render(); });
+                window.addEventListener('resize', () => {
+                    const indicator = document.getElementById('nav-liquid-bg');
+                    const activeItem = document.querySelector('aside .nav-item.active');
+                    if (indicator && activeItem) { const newY = activeItem.offsetTop + (activeItem.offsetHeight - 24) / 2; indicator.style.transition = 'none'; indicator.style.transform = `translateY(${newY}px)`; }
+                });
+                getCurrentPage();
+                render();
+                setTimeout(initScrollObserver, 100);
+                const resyncIndicator = () => {
+                    const indicator = document.getElementById('nav-liquid-bg');
+                    const activeItem = document.querySelector('aside .nav-item.active');
+                    if (indicator && activeItem) { indicator.style.transition = 'none'; indicator.style.height = `${activeItem.offsetHeight}px`; indicator.style.transform = `translateY(${activeItem.offsetTop}px)`; }
+                };
+                if (document.fonts) document.fonts.ready.then(resyncIndicator);
+                window.addEventListener('load', resyncIndicator);
+                setTimeout(resyncIndicator, 150);
+                if (window._plSetProgress) window._plSetProgress(100);
+                if (window._plFinish) window._plFinish();
+            }
         }
         init();
     </script>
