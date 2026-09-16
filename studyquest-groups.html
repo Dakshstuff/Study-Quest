@@ -275,6 +275,8 @@ const S = {
   presenceMissing: {}, // peerId -> timestamp first noticed absent (grace period before removal)
   connWatchdog: null,
   peerJoinOrder: [], // peerIds in the order they joined — last entry becomes host if the host leaves
+  myRooms: [],
+  lobbyTab: 'browse', // 'browse' | 'mine'
 };
 
 // ==========================================================
@@ -310,6 +312,10 @@ const db = {
     const { data, error } = await S.supabase.from('study_rooms').select('*').eq('status', 'open').order('created_at', { ascending: false });
     if (error) throw error; return data || [];
   },
+  async getMyRooms() {
+  const { data, error } = await S.supabase.from('study_rooms').select('*').eq('host_id', S.user.id).in('status', ['open','invite']).order('created_at', { ascending: false });
+  if (error) throw error; return data || [];
+  },
   async getRoom(roomId) {
     const { data, error } = await S.supabase.from('study_rooms').select('*').eq('id', roomId).single();
     if (error) throw error; return data;
@@ -320,6 +326,10 @@ const db = {
   },
   async endRoom(roomId) {
     const { error } = await S.supabase.from('study_rooms').update({ status: 'ended', ended_at: new Date().toISOString() }).eq('id', roomId);
+    if (error) throw error;
+  },
+  async deleteRoom(roomId) {
+    const { error } = await S.supabase.from('study_rooms').update({ status: 'ended', ended_at: new Date().toISOString() }).eq('id', roomId).eq('host_id', S.user.id);
     if (error) throw error;
   },
   async setHost(roomId, userId) {
@@ -500,13 +510,14 @@ window.handleSignOut = async function() {
 async function loadData() {
   S.loading = true;
   try {
-    const [profile, xpTrans, rooms] = await Promise.all([
-      db.getProfile(), db.getXp(), db.getRooms()
+    const [profile, xpTrans, rooms, myRooms] = await Promise.all([
+      db.getProfile(), db.getXp(), db.getRooms(), db.getMyRooms()
     ]);
     S.xpTransactions = xpTrans;
     if (profile) S.profile = profile;
     else S.profile = await db.updateProfile(S.user.user_metadata?.display_name || S.user.email.split('@')[0]);
     S.rooms = rooms;
+    S.myRooms = myRooms;
     subscribeToRooms();
   } catch (e) {
     console.error('Load failed:', e);
@@ -518,7 +529,11 @@ async function loadData() {
 function subscribeToRooms() {
   S.supabase.channel('rooms-list')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'study_rooms' }, () => {
-      db.getRooms().then(rooms => { S.rooms = rooms; if (S.page === 'lobby') renderLobbyContent(); });
+      Promise.all([db.getRooms(), db.getMyRooms()]).then(([rooms, myRooms]) => {
+        S.rooms = rooms;
+        S.myRooms = myRooms;
+        if (S.page === 'lobby') renderLobbyContent();
+      });
     })
     .subscribe();
 }
@@ -529,6 +544,7 @@ function subscribeToRooms() {
 function renderLobby() {
   const lv = level();
   const xp = totalXP();
+  const tab = S.lobbyTab;
   return `<div class="page-enter space-y-8 w-full max-w-6xl mx-auto px-6 py-8">
     <div class="flex items-center justify-between">
       <div>
@@ -556,18 +572,15 @@ function renderLobby() {
         <button class="btn btn-accent spring-btn" onclick="showCreateRoomModal()">${IC.plus} Create a Room</button>
         <button class="btn btn-ghost spring-btn" onclick="showJoinModal()">${IC.link} Join via Code</button>
       </div>
+      <div class="text-[10px] text-txt-3 mt-4 tabular">${S.myRooms.length}/2 rooms used</div>
     </div>
 
     <div>
-      <div class="flex items-center justify-between mb-3">
-        <div class="text-[10px] font-semibold tracking-[0.15em] uppercase text-txt-3">ACTIVE ROOMS</div>
-        <div class="text-[10px] text-txt-3 tabular">${S.rooms.length} running</div>
+      <div class="flex items-center gap-1 border-b border-border mb-4">
+        <button class="px-4 py-2 text-xs font-medium ${tab === 'browse' ? 'text-accent border-b-2 border-accent' : 'text-txt-3'}" onclick="setLobbyTab('browse')">Active Rooms</button>
+        <button class="px-4 py-2 text-xs font-medium ${tab === 'mine' ? 'text-accent border-b-2 border-accent' : 'text-txt-3'}" onclick="setLobbyTab('mine')">My Rooms <span class="tabular">(${S.myRooms.length}/2)</span></button>
       </div>
-      ${S.rooms.length ? `<div class="grid grid-cols-1 md:grid-cols-2 gap-3 stagger">${S.rooms.map(renderRoomCard).join('')}</div>` : `
-        <div class="bg-surface border border-border rounded-lg p-10 text-center">
-          <div class="text-sm font-medium text-txt-3 mb-1">NO ACTIVE ROOMS</div>
-          <div class="text-xs text-txt-3">Create one to get started.</div>
-        </div>`}
+      ${tab === 'browse' ? renderBrowseRooms() : renderMyRooms()}
     </div>
 
     <div class="text-center text-[10px] text-txt-3 tracking-[0.2em] uppercase pt-6">
@@ -575,6 +588,47 @@ function renderLobby() {
     </div>
   </div>`;
 }
+
+function renderBrowseRooms() {
+  return `<div class="flex items-center justify-between mb-3">
+      <div class="text-[10px] font-semibold tracking-[0.15em] uppercase text-txt-3">ACTIVE ROOMS</div>
+      <div class="text-[10px] text-txt-3 tabular">${S.rooms.length} running</div>
+    </div>
+    ${S.rooms.length ? `<div class="grid grid-cols-1 md:grid-cols-2 gap-3 stagger">${S.rooms.map(renderRoomCard).join('')}</div>` : `
+      <div class="bg-surface border border-border rounded-lg p-10 text-center">
+        <div class="text-sm font-medium text-txt-3 mb-1">NO ACTIVE ROOMS</div>
+        <div class="text-xs text-txt-3">Create one to get started.</div>
+      </div>`}`;
+}
+
+function renderMyRooms() {
+  if (!S.myRooms.length) {
+    return `<div class="bg-surface border border-border rounded-lg p-10 text-center">
+      <div class="text-sm font-medium text-txt-3 mb-1">NO ROOMS YET</div>
+      <div class="text-xs text-txt-3">You haven't created a room. You can have up to 2 at once.</div>
+    </div>`;
+  }
+  return `<div class="bg-surface border border-border rounded-lg divide-y divide-border stagger">
+    ${S.myRooms.map(room => `
+      <div class="flex items-center justify-between p-4 gap-3">
+        <div class="min-w-0 flex-1">
+          <div class="text-sm font-medium truncate">${escHtml(room.name)}</div>
+          <div class="text-[10px] text-txt-3 uppercase tracking-wider mt-0.5">
+            ${room.subject ? escHtml(room.subject) + ' · ' : ''}${room.status === 'open' ? 'Public' : 'Private'} · Code: <span class="tabular">${escHtml(room.invite_code)}</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 flex-shrink-0">
+          <button class="btn btn-accent btn-sm" onclick="enterRoom('${room.id}')">Join</button>
+          <button class="btn btn-danger btn-sm" onclick="confirmDiscardRoom('${room.id}')">Discard</button>
+        </div>
+      </div>`).join('')}
+  </div>`;
+}
+
+window.setLobbyTab = function(tab) {
+  S.lobbyTab = tab;
+  renderLobbyContent();
+};
 
 function renderRoomCard(room) {
   const statusColor = room.status === 'open' ? 'dot-ok' : 'dot-muted';
@@ -597,6 +651,13 @@ function renderRoomCard(room) {
 }
 
 window.showCreateRoomModal = function() {
+  if (S.myRooms.length >= 2) {
+    showModal('Room Limit Reached', `<div class="space-y-4">
+      <div class="text-sm text-txt-2">You already have 2 active rooms. Discard one from "My Rooms" before creating another.</div>
+      <button class="btn btn-accent w-full" onclick="closeModal();S.lobbyTab='mine';renderLobbyContent();">Go to My Rooms</button>
+    </div>`);
+    return;
+  }
   showModal('Create a Room', `<div class="space-y-3">
     <div><label>Room Name</label><input id="cr-name" placeholder="Pomodoro Sprint #1"></div>
     <div><label>Subject (optional)</label><input id="cr-subject" placeholder="Physics"></div>
@@ -617,9 +678,16 @@ window.createRoom = async function() {
   if (!name) { toast('Name is required', 'err'); return; }
   try {
     const room = await db.createRoom(name, subject || null, status);
+    S.myRooms.push(room);
     closeModal();
     enterRoom(room.id);
-  } catch (e) { toast('Failed to create room', 'err'); }
+  } catch (e) {
+    if (e.message?.includes('ROOM_LIMIT_REACHED')) {
+      toast('You already have 2 active rooms — discard one first', 'err');
+    } else {
+      toast('Failed to create room', 'err');
+    }
+  }
 };
 
 window.showJoinModal = function() {
@@ -1574,10 +1642,35 @@ window.endSession = async function() {
   if (!isHost()) { toast('Only the host can end the session', 'err'); return; }
   if (S.roomChannel) S.roomChannel.send({ type: 'broadcast', event: 'session-end', payload: {} });
   await db.endRoom(S.currentRoomId);
+  S.myRooms = S.myRooms.filter(r => r.id !== S.currentRoomId);
   await awardXpAndCleanup();
   closeModal();
   S.page = 'lobby';
   render();
+};
+
+window.confirmDiscardRoom = function(roomId) {
+  const room = S.myRooms.find(r => r.id === roomId);
+  if (!room) return;
+  showModal('Discard Room?', `<div class="space-y-4">
+    <div class="text-sm text-txt-2">This will end "${escHtml(room.name)}" for anyone currently in it, and free up a room slot for you.</div>
+    <div class="text-xs text-danger">This cannot be undone.</div>
+    <div class="flex gap-2">
+      <button class="btn btn-ghost flex-1" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-danger flex-1" onclick="discardRoom('${roomId}')">Discard</button>
+    </div>
+  </div>`);
+};
+
+window.discardRoom = async function(roomId) {
+  try {
+    await db.deleteRoom(roomId);
+    S.myRooms = S.myRooms.filter(r => r.id !== roomId);
+    S.rooms = S.rooms.filter(r => r.id !== roomId);
+    closeModal();
+    renderLobbyContent();
+    toast('Room discarded', 'ok');
+  } catch (e) { toast('Failed to discard room', 'err'); }
 };
 
 async function maybeTransferHost() {
